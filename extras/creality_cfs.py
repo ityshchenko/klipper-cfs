@@ -3,10 +3,10 @@
 This module intentionally implements only RS485 protocol operations for CFS.
 It does not invoke nozzle-cleaning, movement, or heater actions.
 """
-from __future__ import annotations
 
 import binascii
 import logging
+import struct
 import threading
 
 import serial
@@ -29,6 +29,56 @@ def _crc8(data):
         for _ in range(8):
             crc = ((crc << 1) ^ 0x07 if crc & 0x80 else crc << 1) & 0xFF
     return crc
+
+
+def _decode_float_be(data):
+    if len(data) != 4:
+        return None
+    return struct.unpack('>f', data)[0]
+
+
+def run_feed(start, poll, stop, pause, length, interval, stall_polls,
+             epsilon, max_time):
+    """Drive one CFS feed and return (reason, moved_mm, detail).
+
+    start() sends the feed start. poll() returns (status, length_mm) from a
+    sub-05 read. stop() sends the feed stop, and is always called once.
+    pause(seconds) waits between polls. Reasons: 'ok', 'status', 'stall',
+    'timeout'.
+
+    Stall rule (fixture plan 2.1): after the baseline poll, stop when
+    `stall_polls` consecutive polls each move the length by less than
+    `epsilon` mm. Any non-zero reply status stops the feed at once.
+    """
+    start()
+    base = None
+    prev = None
+    flat = 0
+    elapsed = 0.0
+    try:
+        while True:
+            status, value = poll()
+            if status != 0:
+                return ('status', 0.0, 'reply status 0x%02X' % status)
+            if base is None:
+                base = prev = value
+            else:
+                flat = flat + 1 if abs(value - prev) < epsilon else 0
+                prev = value
+                moved = abs(value - base)
+                if moved >= length:
+                    return ('ok', moved, '')
+                if flat >= stall_polls:
+                    return ('stall', moved,
+                            'length flat for %d polls at %.2f mm'
+                            % (flat, moved))
+            elapsed += interval
+            if elapsed > max_time:
+                moved = abs(prev - base) if base is not None else 0.0
+                return ('timeout', moved, 'no end after %.0f s' % max_time)
+            pause(interval)
+    finally:
+        stop()
 
 
 class CfsConnection:
@@ -59,6 +109,49 @@ class CfsConnection:
                                            minval=0, maxval=0xFF)
         self.rfid_write_op = config.getint('rfid_write_op', default=0x01,
                                            minval=0, maxval=0xFF)
+        self.online_check_fn = config.getint('online_check_fn', default=0xA2,
+                                             minval=0, maxval=0xFF)
+        self.filament_sensor_fn = config.getint('filament_sensor_fn',
+                                                default=0x08,
+                                                minval=0, maxval=0xFF)
+        self.measuring_wheel_fn = config.getint('measuring_wheel_fn',
+                                                default=0x0E,
+                                                minval=0, maxval=0xFF)
+        self.buffer_state_fn = config.getint('buffer_state_fn', default=0x0F,
+                                             minval=0, maxval=0xFF)
+        self.set_pre_loading_fn = config.getint('set_pre_loading_fn',
+                                                default=0x40,
+                                                minval=0, maxval=0xFF)
+        self.set_box_mode_fn = config.getint('set_box_mode_fn', default=0x03,
+                                             minval=0, maxval=0xFF)
+        self.move_distance_fn = config.getint('move_distance_fn', default=0x31,
+                                             minval=0, maxval=0xFF)
+        # Feed and rewind, confirmed by the 2026-12-08 captures (see
+        # docs/reverse-engineering.md). Slot byte is a bitmask: 01 02 04 08.
+        self.feed_fn = config.getint('feed_fn', default=0x10,
+                                     minval=0, maxval=0xFF)
+        self.rewind_fn = config.getint('rewind_fn', default=0x11,
+                                       minval=0, maxval=0xFF)
+        self.feed_poll_interval = config.getfloat('feed_poll_interval',
+                                                  default=2.0, above=0.)
+        self.feed_stall_polls = config.getint('feed_stall_polls', default=2,
+                                              minval=1)
+        self.feed_stall_epsilon = config.getfloat('feed_stall_epsilon',
+                                                  default=0.5, minval=0.)
+        self.feed_max_time = config.getfloat('feed_max_time', default=120.,
+                                             above=0.)
+        # Set by a failed feed or rewind. Cleared by CFS_RESET_ERROR.
+        self.error_state = None
+        # Heartbeat: the stock host sends an online check about every 4 s
+        # (capture 2026-12-08). 0 disables it.
+        self.heartbeat_interval = config.getfloat('heartbeat_interval',
+                                                  default=4.0, minval=0.)
+        self.heartbeat_timeout = config.getfloat('heartbeat_timeout',
+                                                 default=0.3, above=0.)
+        self.heartbeat_misses_max = config.getint('heartbeat_misses',
+                                                  default=3, minval=1)
+        self._heartbeat_misses = 0
+        self._closing = False
 
         self._serial = None
         self._rx_queue = Queue()
@@ -68,9 +161,9 @@ class CfsConnection:
         self._last_rx = None
         self._last_error = None
 
-        self.printer.register_event_handler('klippy:connect', self._connect)
+        self.printer.register_event_handler('klippy:connect', self._on_connect)
         self.printer.register_event_handler('klippy:disconnect',
-                                            self._disconnect)
+                                            self._on_disconnect)
 
         self.gcode.register_command('CFS_CONNECT', self.cmd_CFS_CONNECT,
                                     desc=self.cmd_CFS_CONNECT_help)
@@ -82,17 +175,13 @@ class CfsConnection:
                                     desc=self.cmd_CFS_SEND_HEX_help)
         self.gcode.register_command('CFS_QUERY', self.cmd_CFS_QUERY,
                                     desc=self.cmd_CFS_QUERY_help)
-        self.gcode.register_command('CFS_SELECT_SPOOL',
-                                    self.cmd_CFS_SELECT_SPOOL,
-                                    desc=self.cmd_CFS_SELECT_SPOOL_help)
-        self.gcode.register_command('CFS_GET_ACTIVE_SPOOL',
-                                    self.cmd_CFS_GET_ACTIVE_SPOOL,
-                                    desc=self.cmd_CFS_GET_ACTIVE_SPOOL_help)
-        self.gcode.register_command('CFS_FEED_SPOOL', self.cmd_CFS_FEED_SPOOL,
-                                    desc=self.cmd_CFS_FEED_SPOOL_help)
-        self.gcode.register_command('CFS_REWIND_SPOOL',
-                                    self.cmd_CFS_REWIND_SPOOL,
-                                    desc=self.cmd_CFS_REWIND_SPOOL_help)
+        self.gcode.register_command('CFS_FEED', self.cmd_CFS_FEED,
+                                    desc=self.cmd_CFS_FEED_help)
+        self.gcode.register_command('CFS_REWIND', self.cmd_CFS_REWIND,
+                                    desc=self.cmd_CFS_REWIND_help)
+        self.gcode.register_command('CFS_RESET_ERROR',
+                                    self.cmd_CFS_RESET_ERROR,
+                                    desc=self.cmd_CFS_RESET_ERROR_help)
         self.gcode.register_command('CFS_RUNOUT_STATUS',
                                     self.cmd_CFS_RUNOUT_STATUS,
                                     desc=self.cmd_CFS_RUNOUT_STATUS_help)
@@ -102,6 +191,27 @@ class CfsConnection:
         self.gcode.register_command('CFS_RFID_WRITE',
                                     self.cmd_CFS_RFID_WRITE,
                                     desc=self.cmd_CFS_RFID_WRITE_help)
+        self.gcode.register_command('CFS_ONLINE_CHECK',
+                                    self.cmd_CFS_ONLINE_CHECK,
+                                    desc=self.cmd_CFS_ONLINE_CHECK_help)
+        self.gcode.register_command('CFS_FILAMENT_STATUS',
+                                    self.cmd_CFS_FILAMENT_STATUS,
+                                    desc=self.cmd_CFS_FILAMENT_STATUS_help)
+        self.gcode.register_command('CFS_MEASURING_WHEEL',
+                                    self.cmd_CFS_MEASURING_WHEEL,
+                                    desc=self.cmd_CFS_MEASURING_WHEEL_help)
+        self.gcode.register_command('CFS_BUFFER_STATUS',
+                                    self.cmd_CFS_BUFFER_STATUS,
+                                    desc=self.cmd_CFS_BUFFER_STATUS_help)
+        self.gcode.register_command('CFS_SET_PRE_LOADING',
+                                    self.cmd_CFS_SET_PRE_LOADING,
+                                    desc=self.cmd_CFS_SET_PRE_LOADING_help)
+        self.gcode.register_command('CFS_SET_PRINT_MODE',
+                                    self.cmd_CFS_SET_PRINT_MODE,
+                                    desc=self.cmd_CFS_SET_PRINT_MODE_help)
+        self.gcode.register_command('CFS_MOVE_DISTANCE',
+                                    self.cmd_CFS_MOVE_DISTANCE,
+                                    desc=self.cmd_CFS_MOVE_DISTANCE_help)
 
     def _parse_hex(self, hex_str, field_name):
         if not hex_str:
@@ -110,7 +220,7 @@ class CfsConnection:
             clean_hex = ''.join(hex_str.split())
             return bytes.fromhex(clean_hex)
         except ValueError:
-            raise self.printer.config_error(
+            raise self.printer.command_error(
                 "invalid %s value '%s' (must be hex bytes)" % (
                     field_name, hex_str))
 
@@ -127,6 +237,11 @@ class CfsConnection:
             if data:
                 self._last_rx = data
                 self._rx_queue.put((self.reactor.monotonic(), data))
+        # Reader exited while the port was still in use: the link is dead.
+        if not self._rx_stop.is_set():
+            self._connected = False
+            self._last_error = self._last_error or 'serial reader stopped'
+            logging.error('cfs: serial reader stopped, link marked down')
 
     def _clear_rx_queue(self):
         while True:
@@ -196,10 +311,77 @@ class CfsConnection:
         return gcmd.get_int('ADDR', self.default_addr, minval=0x01,
                             maxval=0xFF)
 
+    def _gcmd_slot_mask(self, gcmd):
+        if gcmd.get('MASK', None) is not None:
+            return gcmd.get_int('MASK', minval=0, maxval=0x0F)
+        spool = gcmd.get_int('SPOOL', minval=1, maxval=4)
+        return 1 << (spool - 1)
+
+    def _format_slot_mask(self, mask):
+        slots = []
+        for index in range(4):
+            if mask & (1 << index):
+                slots.append(str(index + 1))
+        return ','.join(slots) or 'none'
+
     def _connect(self):
         if not self.auto_connect or self._connected:
             return
         self._do_connect()
+
+    def _on_connect(self):
+        self._closing = False
+        self._connect()
+        if self.heartbeat_interval > 0.:
+            self.reactor.register_timer(
+                self._heartbeat, self.reactor.monotonic() +
+                self.heartbeat_interval)
+
+    def _on_disconnect(self):
+        self._closing = True
+        self._disconnect()
+
+    def _probe(self):
+        """Send one online check and wait briefly. True if the box answered."""
+        self._clear_rx_queue()
+        self._serial.write(self._build_frame(self.default_addr, 0xFF,
+                                             self.online_check_fn))
+        self._serial.flush()
+        deadline = self.reactor.monotonic() + self.heartbeat_timeout
+        rx = self._wait_for_rx(deadline)
+        if rx is None:
+            return False
+        try:
+            self._parse_frame(rx)
+        except Exception:
+            return False
+        return True
+
+    def _heartbeat(self, eventtime):
+        """Reactor timer: keep the box awake and detect a dead link."""
+        if self._closing:
+            return self.reactor.NEVER
+        try:
+            if not self._connected:
+                if self.auto_connect:
+                    self._do_connect()
+                    self._heartbeat_misses = 0
+                    logging.info('cfs: reconnected')
+            elif self._probe():
+                self._heartbeat_misses = 0
+            else:
+                self._heartbeat_misses += 1
+                logging.warning('cfs: heartbeat miss %d of %d',
+                                self._heartbeat_misses,
+                                self.heartbeat_misses_max)
+                if self._heartbeat_misses >= self.heartbeat_misses_max:
+                    self._last_error = 'heartbeat lost'
+                    logging.error('cfs: box stopped answering, reopening port')
+                    self._disconnect()
+        except Exception as e:
+            self._last_error = str(e)
+            logging.warning('cfs: heartbeat error: %s', e)
+        return eventtime + self.heartbeat_interval
 
     def _do_connect(self):
         last_exception = None
@@ -277,6 +459,7 @@ class CfsConnection:
             'baud': self.baud,
             'last_rx': _to_hex(self._last_rx) if self._last_rx else '',
             'last_error': self._last_error or '',
+            'heartbeat_misses': self._heartbeat_misses,
         }
         gcmd.respond_info('cfs: %s' % (status,))
 
@@ -320,52 +503,78 @@ class CfsConnection:
         parsed = self._parse_frame(rx)
         gcmd.respond_info('cfs_rx=%s parsed=%s' % (_to_hex(rx), parsed))
 
-    cmd_CFS_SELECT_SPOOL_help = (
-        'Select spool. Params: SPOOL=<1-4> [ADDR=<1-255>] [MODE=<0-255>]')
-    def cmd_CFS_SELECT_SPOOL(self, gcmd):
-        self._require_connected(gcmd)
-        spool = gcmd.get_int('SPOOL', minval=1, maxval=4)
-        addr = self._gcmd_addr(gcmd)
-        mode = gcmd.get_int('MODE', 1, minval=0, maxval=0xFF)
-        payload = bytes([spool - 1, mode])
-        result = self._query_frame(addr, 0x04, payload, wait=True)
-        gcmd.respond_info('cfs_select_spool tx=%s rx=%s' % (
-            _to_hex(result['tx']), _to_hex(result['rx'])))
+    cmd_CFS_RESET_ERROR_help = 'Clear the latched CFS feed/rewind error.'
+    def cmd_CFS_RESET_ERROR(self, gcmd):
+        previous = self.error_state
+        self.error_state = None
+        gcmd.respond_info('cfs: error cleared (was: %s)' % (previous,))
 
-    cmd_CFS_GET_ACTIVE_SPOOL_help = 'Query box state and report possible active spool byte.'
-    def cmd_CFS_GET_ACTIVE_SPOOL(self, gcmd):
+    cmd_CFS_FEED_help = (
+        'Feed filament from one slot by LENGTH mm. Stops on stall, error '
+        'status or timeout. Params: SPOOL=<1-4> LENGTH=<mm> [ADDR=<1-255>]')
+    def cmd_CFS_FEED(self, gcmd):
         self._require_connected(gcmd)
-        addr = self._gcmd_addr(gcmd)
-        result = self._query_frame(addr, 0x0A, b'', wait=True)
-        pdata = result['parsed']['data']
-        active_raw = pdata[0] if pdata else None
-        active_spool = (active_raw + 1) if active_raw is not None and active_raw < 4 else None
-        gcmd.respond_info('cfs_box_state=%s active_spool=%s' % (
-            _to_hex(result['rx']), active_spool))
-
-    cmd_CFS_FEED_SPOOL_help = (
-        'Send feed command. Params: SPOOL=<1-4> [STEP=<0-255>] [ADDR=<1-255>]')
-    def cmd_CFS_FEED_SPOOL(self, gcmd):
-        self._require_connected(gcmd)
+        if self.error_state is not None:
+            raise gcmd.error('cfs error latched (%s): run CFS_RESET_ERROR'
+                             % (self.error_state,))
         spool = gcmd.get_int('SPOOL', minval=1, maxval=4)
-        step = gcmd.get_int('STEP', 1, minval=0, maxval=0xFF)
+        length = gcmd.get_float('LENGTH', above=0.)
         addr = self._gcmd_addr(gcmd)
-        payload = bytes([spool - 1, step])
-        result = self._query_frame(addr, 0x10, payload, wait=True)
-        gcmd.respond_info('cfs_feed tx=%s rx=%s' % (
-            _to_hex(result['tx']), _to_hex(result['rx'])))
+        mask = 1 << (spool - 1)
 
-    cmd_CFS_REWIND_SPOOL_help = (
-        'Send rewind command. Params: SPOOL=<1-4> [STEP=<0-255>] [ADDR=<1-255>]')
-    def cmd_CFS_REWIND_SPOOL(self, gcmd):
+        def start():
+            result = self._query_frame(addr, self.feed_fn,
+                                       bytes([mask, 0x00, 0x00]), wait=True)
+            if result['parsed']['status'] != 0:
+                raise gcmd.error('cfs feed start refused: status 0x%02X'
+                                 % result['parsed']['status'])
+
+        def poll():
+            result = self._query_frame(addr, self.feed_fn,
+                                       bytes([mask, 0x05, 0x00]), wait=True)
+            parsed = result['parsed']
+            value = _decode_float_be(parsed['data'][:4])
+            if value is None:
+                raise gcmd.error('cfs feed poll: bad length reply %s'
+                                 % (_to_hex(parsed['data']),))
+            return parsed['status'], value
+
+        def stop():
+            self._query_frame(addr, self.feed_fn,
+                              bytes([mask, 0x06, 0x00]), wait=False)
+
+        def pause(seconds):
+            self.reactor.pause(self.reactor.monotonic() + seconds)
+
+        reason, moved, detail = run_feed(
+            start, poll, stop, pause, length, self.feed_poll_interval,
+            self.feed_stall_polls, self.feed_stall_epsilon,
+            self.feed_max_time)
+        if reason != 'ok':
+            self.error_state = 'feed %s: %s' % (reason, detail)
+            raise gcmd.error('cfs feed failed (%s), moved %.2f mm of %.2f: %s'
+                             % (reason, moved, length, detail))
+        gcmd.respond_info('cfs: fed %.2f mm from slot %d' % (moved, spool))
+
+    cmd_CFS_REWIND_help = (
+        'Rewind one slot. OP=0 starts, OP=1 stops (captured sequence). '
+        'Params: SPOOL=<1-4> OP=<0|1> [ADDR=<1-255>]')
+    def cmd_CFS_REWIND(self, gcmd):
         self._require_connected(gcmd)
+        if self.error_state is not None:
+            raise gcmd.error('cfs error latched (%s): run CFS_RESET_ERROR'
+                             % (self.error_state,))
         spool = gcmd.get_int('SPOOL', minval=1, maxval=4)
-        step = gcmd.get_int('STEP', 1, minval=0, maxval=0xFF)
+        op = gcmd.get_int('OP', minval=0, maxval=1)
         addr = self._gcmd_addr(gcmd)
-        payload = bytes([spool - 1, step])
-        result = self._query_frame(addr, 0x11, payload, wait=True)
-        gcmd.respond_info('cfs_rewind tx=%s rx=%s' % (
-            _to_hex(result['tx']), _to_hex(result['rx'])))
+        mask = 1 << (spool - 1)
+        result = self._query_frame(addr, self.rewind_fn,
+                                   bytes([mask, op]), wait=True)
+        status = result['parsed']['status']
+        if status != 0:
+            self.error_state = 'rewind status 0x%02X' % status
+            raise gcmd.error('cfs rewind failed: status 0x%02X' % status)
+        gcmd.respond_info('cfs: rewind slot %d op %d ok' % (spool, op))
 
     cmd_CFS_RUNOUT_STATUS_help = 'Query filament sensor/runout state.'
     def cmd_CFS_RUNOUT_STATUS(self, gcmd):
@@ -429,6 +638,106 @@ class CfsConnection:
             'fn': result['parsed']['fn'],
         }
         gcmd.respond_info('cfs_rfid_write=%s' % (ack,))
+
+    cmd_CFS_ONLINE_CHECK_help = (
+        'Probe the CFS box with the online-check command.')
+    def cmd_CFS_ONLINE_CHECK(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        result = self._query_frame(addr, self.online_check_fn, b'', wait=True)
+        gcmd.respond_info('cfs_online tx=%s rx=%s status=%d' % (
+            _to_hex(result['tx']), _to_hex(result['rx']),
+            result['parsed']['status']))
+
+    cmd_CFS_FILAMENT_STATUS_help = (
+        'Query CFS filament sensor bitmask. Params: [ADDR=<1-255>] '
+        '[DATA_HEX=<hex>; default 00].')
+    def cmd_CFS_FILAMENT_STATUS(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        data = self._parse_hex(gcmd.get('DATA_HEX', '00'), 'DATA_HEX')
+        result = self._query_frame(addr, self.filament_sensor_fn, data,
+                                   wait=True)
+        pdata = result['parsed']['data']
+        mask = pdata[0] if pdata else None
+        status = {
+            'raw': _to_hex(result['rx']),
+            'status_code': result['parsed']['status'],
+            'data_hex': _to_hex(pdata),
+            'material_bitmask': mask,
+            'loaded_spools': self._format_slot_mask(mask)
+                             if mask is not None else '',
+        }
+        gcmd.respond_info('cfs_filament=%s' % (status,))
+
+    cmd_CFS_MEASURING_WHEEL_help = 'Read CFS measuring wheel distance.'
+    def cmd_CFS_MEASURING_WHEEL(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        result = self._query_frame(addr, self.measuring_wheel_fn,
+                                   bytes([0x01]), wait=True)
+        pdata = result['parsed']['data']
+        distance = _decode_float_be(pdata[:4])
+        gcmd.respond_info('cfs_measuring_wheel raw=%s distance=%s' % (
+            _to_hex(result['rx']), distance))
+
+    cmd_CFS_BUFFER_STATUS_help = 'Query CFS buffer state byte.'
+    def cmd_CFS_BUFFER_STATUS(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        result = self._query_frame(addr, self.buffer_state_fn, b'', wait=True)
+        pdata = result['parsed']['data']
+        state = pdata[0] if pdata else None
+        state_names = {0: 'middle', 1: 'full', 2: 'empty'}
+        gcmd.respond_info('cfs_buffer raw=%s state=%s state_name=%s' % (
+            _to_hex(result['rx']), state, state_names.get(state, 'unknown')))
+
+    cmd_CFS_SET_PRE_LOADING_help = (
+        'Set CFS pre-loading. Params: ACTION=<CLOSE|OPEN|RUN|TIGHT> '
+        '[SPOOL=<1-4>|MASK=<0-15>] [ADDR=<1-255>].')
+    def cmd_CFS_SET_PRE_LOADING(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        action = gcmd.get('ACTION', 'CLOSE').upper()
+        action_map = {'CLOSE': 0x00, 'OPEN': 0x01, 'RUN': 0x02,
+                      'TIGHT': 0x03}
+        if action not in action_map:
+            raise gcmd.error('ACTION must be one of CLOSE, OPEN, RUN, TIGHT')
+        mask = self._gcmd_slot_mask(gcmd)
+        payload = bytes([mask, action_map[action]])
+        result = self._query_frame(addr, self.set_pre_loading_fn, payload,
+                                   wait=True)
+        gcmd.respond_info('cfs_pre_loading action=%s mask=%d tx=%s rx=%s' % (
+            action, mask, _to_hex(result['tx']), _to_hex(result['rx'])))
+
+    cmd_CFS_SET_PRINT_MODE_help = (
+        'Set CFS print mode for a spool. Params: SPOOL=<1-4> [ADDR=<1-255>].')
+    def cmd_CFS_SET_PRINT_MODE(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        mask = self._gcmd_slot_mask(gcmd)
+        payload = bytes([mask, 0x00])
+        result = self._query_frame(addr, self.set_box_mode_fn, payload,
+                                   wait=True)
+        gcmd.respond_info('cfs_print_mode mask=%d tx=%s rx=%s' % (
+            mask, _to_hex(result['tx']), _to_hex(result['rx'])))
+
+    cmd_CFS_MOVE_DISTANCE_help = (
+        'Move CFS box feed motor only. Params: DIST=<1-255> '
+        '[DIRECTION=<0-255>] [SPOOL=<1-4>] [ADDR=<1-255>].')
+    def cmd_CFS_MOVE_DISTANCE(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        dist = gcmd.get_int('DIST', minval=1, maxval=0xFF)
+        direction = gcmd.get_int('DIRECTION', 0, minval=0, maxval=0xFF)
+        if gcmd.get('SPOOL', None) is not None:
+            payload = bytes([self._gcmd_slot_mask(gcmd), direction, dist])
+        else:
+            payload = bytes([direction, dist])
+        result = self._query_frame(addr, self.move_distance_fn, payload,
+                                   wait=True)
+        gcmd.respond_info('cfs_move_distance data=%s tx=%s rx=%s' % (
+            _to_hex(payload), _to_hex(result['tx']), _to_hex(result['rx'])))
 
 
 def load_config(config):

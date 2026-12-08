@@ -1,0 +1,127 @@
+# Creality CFS: reverse-engineering notes (K1 Max)
+
+Source: printer `K1Max-5D80` (Linux 4.4.94, mips), Klipper under `/usr/share/klipper`.
+Copies of the printer files live outside the repo in `/Users/tihon/re/printer-dump/` (not committed).
+
+## Files on the printer
+
+| Path | Type | Notes |
+|---|---|---|
+| `klippy/extras/box_wrapper.cpython-38-mipsel-linux-gnu.so` | closed Cython module (2 MB) | Holds the whole tool-change logic (`MultiColorMeterialBoxWrapper`, `BoxAction`, `BoxCfg`, `CutSensor`) |
+| `klippy/extras/filament_rack_wrapper...so` | closed Cython | Loaded by stub `filament_rack.py` |
+| `klippy/extras/serial_485_wrapper...so` | closed Cython | Loaded by stub `serial_485.py`; RS485 transport |
+| `klippy/chelper/filament_change.c` | open C | Colour-based flush volume (`get_flushing_volume`). Not temperature related |
+| `klippy/chelper/serial_485_queue.c`, `msgblock_485.c` | open C | RS485 queue and message blocks. Not yet analysed |
+| `config/box.cfg` | config | Factory CFS geometry, retract/extrude values |
+| `config/gcode_macro.cfg` | config | Factory macros (`PAUSE`, `RESUME`, `LOAD_MATERIAL`, ...) |
+| `fw/cfs/cfs0_050_G32-cfs0_000_113.bin` | CFS box firmware | boot `cfs0_050_G32`, app `cfs0_000_113` |
+
+## G-code commands registered by `box_wrapper`
+
+`BOX_CUT_MATERIAL`, `BOX_RETRUDE_MATERIAL(_WITH_TNN)`, `BOX_EXTRUDE_MATERIAL`, `BOX_EXTRUDER_EXTRUDE`,
+`BOX_MATERIAL_FLUSH`, `BOX_MATERIAL_CHANGE_FLUSH`, `BOX_GENERATE_FLUSH_ARRAY`, `BOX_GET_FLUSH_LEN`,
+`BOX_NOZZLE_CLEAN`, `BOX_MOVE_TO_CUT`, `BOX_FIND_CUT_POS`, `BOX_GO_TO_EXTRUDE_POS`, `BOX_GO_TO_BOX_EXTRUDE_POS`,
+`BOX_ERROR_CLEAR`, `BOX_CHECK_MATERIAL_REFILL`, `BOX_SET_PRE_LOADING`, `BOX_GET_RFID`, `BOX_GET_REMAIN_LEN`,
+`BOX_GET_BUFFER_STATE`, `BOX_GET_BOX_STATE`, `BOX_GET_FILAMENT_SENSOR_STATE`, `BOX_CUT_HALL_*`,
+`BOX_POWER_LOSS_RESTORE`, `BOX_RESUME_EXTRUDE`, `BOX_END`, `BOX_END_PRINT`, `BOX_START_PRINT`, `BOX_ENABLE_CFS_PRINT`.
+
+## Tool-change flow (`cmd_T`, from strings and log messages)
+
+The module prints these steps, in order, in `cmd_T`:
+1. restore printer accel, close model fan
+2. `extruder_extrude`, `box_extrude_material`
+3. `move_to_cut` (cut the filament)
+4. `material_change_flush` (purge in prime tower), using `get_flush_len` / `get_flush_temp` / `get_flush_velocity`
+5. `z_restore` / `z_down`
+
+Error branches: `retrude_err`, `flush_err`, `cut_err`, `extruder_extrude_err`, `box_extrude_err`.
+Retry helpers: `box_extrude_err_retry_process`, `extruder_extrude_err_retry_process`, `retrude_err_retry_process`, `flush_err_retry_process`, `filament_err_retry_process`, `macro_err_retry_process`.
+
+Status: **the order above comes from log/message strings only. Not yet verified against a disassembly.**
+
+## Temperature handling (the PLA -> PETG clog)
+
+Confirmed strings and code:
+- `BoxAction.set_cool_temp`, `BoxAction.get_flush_temp`, `BoxAction.get_material_target_temp`, `BoxAction.quickly_wait_heating`.
+- Module emits `M104 S%.2f`, `M104 S%d`, `M109 S%.2f`, and the constant `M104 S140`.
+- `material database get nozzle temp: %s` and `material database get material name: %s`. Data is in `/usr/data/creality/userdata/box/material_database.json` (not yet copied; the printer stopped answering SSH).
+- Factory `PAUSE` macro (`gcode_macro.cfg`) runs `M104 S140` before parking.
+- `RESUME` macro (`gcode_macro.cfg`) restores `hotend_temp` with `M109` if the target is higher, otherwise `M104`.
+
+Hypothesis (**not proven**): the factory cools to `S140` (`set_cool_temp`) during the cut/retract stage and only then heats to the flush temperature for the new material. Switching from PLA to PETG at 140 °C leaves the PETG too cold to flow, which causes the clog. The fix in the driver macros: never cool below `max(old target, new target)` during a change.
+
+Material data (`/usr/data/creality/userdata/box/material_database.json`, copied to `/Users/tihon/re/printer-dump/box-data/`), `result.list[].kvParam`:
+
+| Material (name) | `nozzle_temperature` | range low–high | `hot_plate_temp` |
+|---|---|---|---|
+| Hyper PLA / CR-PLA / Generic PLA | 220 | 190–240 | 50 |
+| Hyper PETG / CR-PETG / Generic PETG | 250 | 220–270 | 70 |
+| Hyper PETG-CF / PETG-GF | 250 | 240–260 | 70–80 |
+
+The factory cool value 140 is below the working range of both PLA (190) and PETG (220). It is the only fixed cool value the module emits, which supports the clog hypothesis, but the disassembly still needs to confirm that `set_cool_temp` runs before the PETG load.
+
+Still open: exact `set_cool_temp` logic, and whether `get_flush_temp` reads `nozzle_temperature` from this database.
+
+## Config values (`box.cfg`) for the change
+
+- Cut: `cut_pos_x 38/48.0/223.8`, `cut_pos_y 306.0/302`, `cut_pos_offset 1.3`, `cut_velocity 7000`
+- Retract: `Tn_retrude -20.00/-60`, `Tn_retrude_velocity 5000/360`, `retrude_position_x/y 38.0/100`
+- Extrude: `Tn_extrude 140`, `Tn_extrude_velocity 360`, `Tn_extrude_temp 220`, `extrude_pos_x/y 186.5/307.5`
+- Buffer: `buffer_empty_len 10.00`, `tn_line_len 40.00`, `box_extrude_retry_num 5`
+- Cleaning: `clean_*` positions, `box_need_clean_length 140`, `clean_velocity 6000`
+- `switch_pin nozzle_mcu:PA8`, `filament_sensor filament_sensor_2`
+
+## Still open
+
+1. ~~Copy `material_database.json` and `tn_data.json`~~ Done after the printer came back online.
+2. Disassemble `box_wrapper` to confirm the `cmd_T` order and `set_cool_temp` logic. radare2 6.1.8 is installed through `nix profile`. The module is stripped (no `cmd_T` symbols), and `box.py` on the printer is only a four-line loader, so the logic is only in the `.so`.
+
+   Progress so far:
+   - The Cython string-table entry for `"M104 S140"` (length 10) is at vaddr `0x1fc384`. Its `s` is `0x1e7ca4`, and its `p` is the global slot `0x20aa48`.
+   - `axt` finds nothing, because MIPS loads globals as `lui` plus a signed offset, or through a base register. The slot is read as `lw a2, -0x55b8(s0)` at `0x7aa70` and `lw a1, -0x55b8(s0)` at `0x7ab3c`. Both are inside one large function and are passed to indirect calls.
+   - The full `.text` disassembly (470k instructions) is at `/tmp/cfs-re/text.asm` (scratch, not in the repo).
+   - Function bounds: the prologue `addiu sp, sp, -0x50` at `0x7a4dc` starts the enclosing function. The next prologue is at `0x7b1f0`. That range is one large generated body, roughly 830 instructions, with about 150 indirect calls (`jalr t9`). Almost all of them load their target from a GOT slot (`lw t9, -0x7fbc(gp)` etc.), so a static disassembly can't tell which Python API each one reaches. `M104 S140` is used in that body with indirect calls on either side.
+   - `afl`/`aaa` in radare2 finds only 215 functions and none in this range, so the body is not split into functions automatically.
+   - Not resolved: which API each indirect call reaches. The indirect targets are loaded through `gp`-relative GOT entries, and the r2 import table lists Python C API names (`PyObject_Call`, `PyObject_CallFunctionObjArgs`, ...). Mapping each call to its import is the next step.
+   - If that stays slow, Ghidra's MIPS decompiler should recover this function more quickly.
+3. Decode the RS485 framing in `serial_485_wrapper` and `serial_485_queue.c`, then compare with `dumps/filament_change_log_single_cfs.txt`.
+
+## RS485 protocol (from `dumps/filament_change_log_single_cfs.txt`)
+
+Verified: all 545 frames parse, and the CRC matches on every frame.
+
+Frame: `F7 | addr | len | status | fn | data... | crc8`
+- `len = 3 + len(data)`. It counts status, fn and crc.
+- `crc8` (poly 0x07, init 0) covers `len .. data`, not the header `F7`/`addr`.
+- Requests (printer to CFS) carry status `FF`. Replies carry status `00`.
+
+Command table, with confidence:
+
+| fn | Request data | Reply data | Meaning (confidence) |
+|---|---|---|---|
+| 0x03 | none | none | Not seen in this capture |
+| 0x04 | `00 01`, `08 00` | none, or 3 bytes | Select spool (medium: first byte is slot index, second looks like mode) |
+| 0x05 | none | `00` | Unknown status read |
+| 0x08 | `01`, `00` | `0f`, `00` | Filament presence bitmask, `0f` = slots 0-3 (medium) |
+| 0x0a | none | `1c 14 00 00` (most), `1c 14 00 02`, `1c 14 08 00` | Box state, 4 bytes. Changes during feed and rewind. Field meanings unknown |
+| 0x0d | `0f 01` | none | Unknown |
+| 0x0f | `01`, `00` | none | Buffer state (low) |
+| 0x10 | `08 <sub> 00` | `00` or float32 BE | Feed / measure. Sub 00 = start, 04 and 06 = no reply, 05 = read length float |
+| 0x11 | `08 00`, `08 01` | none | Rewind (medium) |
+| 0x14 | none | ASCII | Serial number |
+| 0xa1 | `fe fe` | none | Broadcast poll |
+| 0xa2 | none | ASCII-like ID | Online check |
+
+Float replies to sub 05 (BE float32): `c3fa3c4a` (-500.47), `c44622d6` (792.7), `c489a7cd` (1101.4), `c4a71c25` (1352.2). They grow in magnitude during one feed, so they look like the fed-length counter (mm).
+
+Not in this capture: any cut command, any runout event, any explicit active-spool query. Cutting appears to be printer-side: `box.cfg` has `cut_pos_x/y` and `CutSensor`/`cut_hall` in the module, so the toolhead moves onto the cutter.
+
+Gap: the capture has no labels. Each operation needs its own labelled capture, to confirm the meanings above.
+
+## Addendum (2026-12-09): slot byte is a bitmask
+
+Feed (`0x10`) and rewind (`0x11`) take a slot mask, not a 0-based index: `01`, `02`, `04`, `08` for
+slots 1 to 4. The Cube capture shows `T1D` as `08`. The driver sends `1 << (SPOOL-1)`.
+Feed sequence: start `10 <mask> 00 00`, poll `10 <mask> 05 00`, stop `10 <mask> 06 00`.
+See `docs/session-findings-2026-12-09.md`.
+

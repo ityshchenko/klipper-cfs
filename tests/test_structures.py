@@ -1,6 +1,8 @@
 import sys
 import types
 
+import struct
+
 import pytest
 
 serial_stub = types.ModuleType('serial')
@@ -8,12 +10,18 @@ serial_stub.Serial = object
 serial_stub.SerialException = Exception
 sys.modules.setdefault('serial', serial_stub)
 
-from extras.creality_cfs import CfsConnection, _crc8, _to_hex
+from extras.creality_cfs import CfsConnection, _crc8, _decode_float_be, _to_hex
 
 
 class DummyReactor:
+    NEVER = float('inf')
+
     def __init__(self):
         self.now = 0.0
+        self.timers = []
+
+    def register_timer(self, callback, waketime):
+        self.timers.append((callback, waketime))
 
     def monotonic(self):
         return self.now
@@ -67,8 +75,8 @@ class DummyConfig:
         del minval, maxval
         return default
 
-    def getfloat(self, _key, default=None, above=None):
-        del above
+    def getfloat(self, _key, default=None, above=None, minval=None):
+        del above, minval
         return default
 
     def getboolean(self, _key, default=None):
@@ -96,6 +104,16 @@ class DummyCmd:
             raise ValueError('above max')
         return val
 
+    def get_float(self, name, default=None, above=None, minval=None):
+        val = self.values.get(name, default)
+        if val is None:
+            raise ValueError('missing %s' % (name,))
+        if above is not None and val <= above:
+            raise ValueError('not above')
+        if minval is not None and val < minval:
+            raise ValueError('below min')
+        return float(val)
+
     def respond_info(self, msg):
         self.messages.append(msg)
 
@@ -111,6 +129,11 @@ def conn():
 def test_to_hex_and_crc8_basics():
     assert _to_hex(b'\x00\xAF') == '00AF'
     assert _crc8(bytes([0x03, 0xFF, 0x0A])) == 0x5C
+
+
+def test_decode_float_be():
+    assert _decode_float_be(struct.pack('>f', 12.5)) == 12.5
+    assert _decode_float_be(b'\x00') is None
 
 
 def test_build_and_parse_frame_roundtrip(conn):
@@ -157,15 +180,91 @@ def test_cmd_rfid_write_rejects_empty_data(conn):
         conn.cmd_CFS_RFID_WRITE(gcmd)
 
 
-def test_cmd_get_active_spool_formats_response(conn):
+def test_feed_and_rewind_commands_replace_old_ones(conn):
+    commands = conn.gcode.commands
+    assert 'CFS_FEED' in commands
+    assert 'CFS_REWIND' in commands
+    assert 'CFS_RESET_ERROR' in commands
+    assert 'CFS_FEED_SPOOL' not in commands
+    assert 'CFS_REWIND_SPOOL' not in commands
+    assert 'CFS_SELECT_SPOOL' not in commands
+    assert 'CFS_GET_ACTIVE_SPOOL' not in commands
+
+
+def test_new_cfs_commands_are_registered(conn):
+    commands = conn.gcode.commands
+    assert 'CFS_ONLINE_CHECK' in commands
+    assert 'CFS_FILAMENT_STATUS' in commands
+    assert 'CFS_MEASURING_WHEEL' in commands
+    assert 'CFS_BUFFER_STATUS' in commands
+    assert 'CFS_SET_PRE_LOADING' in commands
+    assert 'CFS_SET_PRINT_MODE' in commands
+    assert 'CFS_MOVE_DISTANCE' in commands
+
+
+def test_cmd_set_pre_loading_uses_slot_mask(conn):
+    calls = []
     conn._connected = True
     conn._serial = object()
-    conn._query_frame = lambda _addr, _fn, _data, wait=True: {
+
+    def query(addr, fn, data, wait=True):
+        calls.append((addr, fn, data, wait))
+        return {
+            'tx': b'\xF7',
+            'rx': b'\xF7\x01\x03\x00\x40\x01',
+            'parsed': {'status': 0, 'fn': fn, 'data': b''},
+        }
+
+    conn._query_frame = query
+    gcmd = DummyCmd({'SPOOL': 3, 'ACTION': 'RUN', 'ADDR': 1})
+    conn.cmd_CFS_SET_PRE_LOADING(gcmd)
+    assert calls == [(1, conn.set_pre_loading_fn, b'\x04\x02', True)]
+    assert 'cfs_pre_loading' in gcmd.messages[0]
+
+
+def test_cmd_filament_status_formats_bitmask(conn):
+    conn._connected = True
+    conn._serial = object()
+    conn._query_frame = lambda addr, fn, data, wait=True: {
         'tx': b'\xF7',
-        'rx': b'\xF7\x01\x04\x00\x0A\x02\xA9',
-        'parsed': {'data': b'\x02'},
+        'rx': b'\xF7\x01\x04\x00\x08\x05\x01',
+        'parsed': {'status': 0, 'fn': fn, 'data': b'\x05'},
     }
     gcmd = DummyCmd({'ADDR': 1})
-    conn.cmd_CFS_GET_ACTIVE_SPOOL(gcmd)
-    assert gcmd.messages
-    assert 'active_spool=3' in gcmd.messages[0]
+    conn.cmd_CFS_FILAMENT_STATUS(gcmd)
+    assert 'material_bitmask' in gcmd.messages[0]
+    assert "'loaded_spools': '1,3'" in gcmd.messages[0]
+
+
+def test_cmd_measuring_wheel_decodes_float(conn):
+    conn._connected = True
+    conn._serial = object()
+    wheel = struct.pack('>f', -42.25)
+    conn._query_frame = lambda addr, fn, data, wait=True: {
+        'tx': b'\xF7',
+        'rx': b'\xF7' + wheel,
+        'parsed': {'status': 0, 'fn': fn, 'data': wheel},
+    }
+    gcmd = DummyCmd({'ADDR': 1})
+    conn.cmd_CFS_MEASURING_WHEEL(gcmd)
+    assert 'distance=-42.25' in gcmd.messages[0]
+
+
+def test_cmd_move_distance_payloads(conn):
+    calls = []
+    conn._connected = True
+    conn._serial = object()
+
+    def query(addr, fn, data, wait=True):
+        calls.append((addr, fn, data, wait))
+        return {
+            'tx': b'\xF7',
+            'rx': b'\xF7\x01\x03\x00\x31\x01',
+            'parsed': {'status': 0, 'fn': fn, 'data': b''},
+        }
+
+    conn._query_frame = query
+    conn.cmd_CFS_MOVE_DISTANCE(DummyCmd({'ADDR': 1, 'DIST': 50}))
+    conn.cmd_CFS_MOVE_DISTANCE(DummyCmd({'ADDR': 1, 'DIST': 25, 'SPOOL': 2}))
+    assert calls[0] == (1, conn.move_distance_fn, b'\x00\x32', True)
+    assert calls[1] == (1, conn.move_distance_fn, b'\x02\x00\x19', True)

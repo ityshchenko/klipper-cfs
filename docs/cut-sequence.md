@@ -19,6 +19,9 @@ in `box_wrapper.cpython-38-mipsel-linux-gnu.so`, **[inf]** inference, not yet co
   detected` (key854), `Cut sensor not triggered.`, `[box] cut sensor not detected`.
 
 Polarity: the factory config has no inversion, so the log state 1 means a closed contact.
+- **[user, 2026-12-09]** `QUERY_BUTTON BUTTON=cfs_cut` reports `RELEASED` at rest (normal state,
+  no cut needed) and `PRESSED` when the cutter hits the bumper or the switch is pressed by hand.
+  This matches `CFS_STATE.cut_pressed` = 0 at rest.
 A config copy must use the same pin and polarity, and the probe below checks the rest state
 (expected 0) before any move.
 

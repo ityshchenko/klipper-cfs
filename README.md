@@ -39,7 +39,8 @@ Klipper-CFS is a module that enables communication and control of the Creality F
 ## Development Roadmap
 
 - [x] Basic message parsing and construction
-- [ ] Get box proper addressing and initialization
+- [x] Get box proper addressing and initialization
+- [ ] Control filament cutter and fix broken macros
 - [ ] Control gears
 - [ ] Control extruder
 - [ ] Get box filament sensor statuses:

@@ -50,12 +50,12 @@ def run_feed(start, poll, stop, pause, length, interval, stall_polls,
     `stall_polls` consecutive polls each move the length by less than
     `epsilon` mm. Any non-zero reply status stops the feed at once.
     """
-    start()
     base = None
     prev = None
     flat = 0
     elapsed = 0.0
     try:
+        start()
         while True:
             status, value = poll()
             if status != 0:
@@ -95,6 +95,12 @@ class CfsConnection:
         self.timeout = config.getfloat('timeout', default=0.25, above=0.)
         self.connect_timeout = config.getfloat(
             'connect_timeout', default=3.0, above=0.)
+        # Factory box answers the feed start after about 4.5 s (capture 2026-12-08).
+        self.feed_start_timeout = config.getfloat(
+            'feed_start_timeout', default=6.0, above=0.)
+        # Factory rewind OP 1 answered after about 22 s (capture 2026-12-09, spool 1).
+        self.rewind_timeout = config.getfloat(
+            'rewind_timeout', default=30.0, above=0.)
         self.retry_count = config.getint('retry_count', default=3, minval=1)
 
         self.handshake_hex = config.get('handshake_hex', default='')
@@ -293,14 +299,16 @@ class CfsConnection:
             'crc': frame[-1],
         }
 
-    def _query_frame(self, addr, fn, data=b'', wait=True):
+    def _query_frame(self, addr, fn, data=b'', wait=True, timeout=None):
         self._clear_rx_queue()
         tx = self._build_frame(addr, 0xFF, fn, data)
         self._serial.write(tx)
         self._serial.flush()
         if not wait:
             return {'tx': tx, 'rx': None, 'parsed': None}
-        deadline = self.reactor.monotonic() + self.connect_timeout
+        if timeout is None:
+            timeout = self.connect_timeout
+        deadline = self.reactor.monotonic() + timeout
         rx = self._wait_for_rx(deadline)
         if rx is None:
             raise self.printer.command_error('cfs response timeout')
@@ -524,9 +532,16 @@ class CfsConnection:
 
         def start():
             result = self._query_frame(addr, self.feed_fn,
-                                       bytes([mask, 0x00, 0x00]), wait=True)
+                                       bytes([mask, 0x00, 0x00]), wait=True,
+                                       timeout=self.feed_start_timeout)
             if result['parsed']['status'] != 0:
                 raise gcmd.error('cfs feed start refused: status 0x%02X'
+                                 % result['parsed']['status'])
+            # The factory sends sub 04 right after the start reply (capture 2026-12-08).
+            result = self._query_frame(addr, self.feed_fn,
+                                       bytes([mask, 0x04, 0x00]), wait=True)
+            if result['parsed']['status'] != 0:
+                raise gcmd.error('cfs feed sub 04 refused: status 0x%02X'
                                  % result['parsed']['status'])
 
         def poll():
@@ -540,16 +555,25 @@ class CfsConnection:
             return parsed['status'], value
 
         def stop():
+            # Factory stop is sub 04 then sub 06 (capture 2026-12-08).
+            self._query_frame(addr, self.feed_fn,
+                              bytes([mask, 0x04, 0x00]), wait=False)
             self._query_frame(addr, self.feed_fn,
                               bytes([mask, 0x06, 0x00]), wait=False)
 
         def pause(seconds):
             self.reactor.pause(self.reactor.monotonic() + seconds)
 
-        reason, moved, detail = run_feed(
-            start, poll, stop, pause, length, self.feed_poll_interval,
-            self.feed_stall_polls, self.feed_stall_epsilon,
-            self.feed_max_time)
+        try:
+            reason, moved, detail = run_feed(
+                start, poll, stop, pause, length, self.feed_poll_interval,
+                self.feed_stall_polls, self.feed_stall_epsilon,
+                self.feed_max_time)
+        except Exception as exc:
+            # Start timeout or serial error: stop was already sent. Latch so the
+            # next feed is refused until CFS_RESET_ERROR.
+            self.error_state = 'feed exception: %s' % (exc,)
+            raise
         if reason != 'ok':
             self.error_state = 'feed %s: %s' % (reason, detail)
             raise gcmd.error('cfs feed failed (%s), moved %.2f mm of %.2f: %s'
@@ -569,7 +593,8 @@ class CfsConnection:
         addr = self._gcmd_addr(gcmd)
         mask = 1 << (spool - 1)
         result = self._query_frame(addr, self.rewind_fn,
-                                   bytes([mask, op]), wait=True)
+                                   bytes([mask, op]), wait=True,
+                                   timeout=self.rewind_timeout)
         status = result['parsed']['status']
         if status != 0:
             self.error_state = 'rewind status 0x%02X' % status

@@ -149,31 +149,57 @@ def test_cmd_feed_sends_mask_and_stops(conn):
              _reply(0x00, _f32(-720.0)),
              _reply(0x00, _f32(-820.0))]
 
-    def fake_query(addr, fn, data, wait=True):
-        sent.append((addr, fn, bytes(data), wait))
+    def fake_query(addr, fn, data, wait=True, timeout=None):
+        sent.append((addr, fn, bytes(data), wait, timeout))
         if wait is False:
             return _reply(0x00)          # stop: no reply expected
         if data[1] == 0x00:
             return _reply(0x00, b'\x00')  # start
+        if data[1] == 0x04:
+            return _reply(0x00)          # sub 04: empty reply
         return polls.pop(0)              # sub 05 poll
 
     conn._query_frame = fake_query
     conn.cmd_CFS_FEED(DummyCmd({'SPOOL': 2, 'LENGTH': 100.0, 'ADDR': 1}))
 
-    assert sent[0] == (1, 0x10, bytes([0x02, 0x00, 0x00]), True)
-    assert sent[1][2] == bytes([0x02, 0x05, 0x00])
-    assert sent[-1] == (1, 0x10, bytes([0x02, 0x06, 0x00]), False)
+    assert sent[0] == (1, 0x10, bytes([0x02, 0x00, 0x00]), True,
+                       conn.feed_start_timeout)
+    assert sent[1][2] == bytes([0x02, 0x04, 0x00])
+    assert sent[2][2] == bytes([0x02, 0x05, 0x00])
+    # Stop is sub 04 then sub 06, both without a reply wait.
+    assert sent[-2][2] == bytes([0x02, 0x04, 0x00]) and sent[-2][3] is False
+    assert sent[-1][2] == bytes([0x02, 0x06, 0x00]) and sent[-1][3] is False
     assert conn.error_state is None
+
+
+def test_cmd_feed_start_timeout_stops_and_latches(conn):
+    sent = []
+
+    def fake_query(addr, fn, data, wait=True, timeout=None):
+        sent.append((bytes(data), wait))
+        if wait is False:
+            return _reply(0x00)
+        # The start reply never comes (the 2026-12-09 failure).
+        raise RuntimeError('cfs response timeout')
+
+    conn._query_frame = fake_query
+    with pytest.raises(RuntimeError, match='cfs response timeout'):
+        conn.cmd_CFS_FEED(DummyCmd({'SPOOL': 1, 'LENGTH': 50.0, 'ADDR': 1}))
+    assert (bytes([0x01, 0x04, 0x00]), False) in sent
+    assert (bytes([0x01, 0x06, 0x00]), False) in sent
+    assert conn.error_state is not None
 
 
 def test_cmd_feed_latches_error_until_reset(conn):
     polls = [_reply(0x00, _f32(-708.35)), _reply(0x0C, _f32(-708.35))]
 
-    def fake_query(addr, fn, data, wait=True):
+    def fake_query(addr, fn, data, wait=True, timeout=None):
         if wait is False:
             return _reply(0x00)
         if data[1] == 0x00:
             return _reply(0x00, b'\x00')
+        if data[1] == 0x04:
+            return _reply(0x00)
         return polls.pop(0)
 
     conn._query_frame = fake_query
@@ -191,18 +217,19 @@ def test_cmd_feed_latches_error_until_reset(conn):
 def test_cmd_rewind_payloads(conn):
     seen = []
 
-    def fake_query(addr, fn, data, wait=True):
-        seen.append((fn, bytes(data)))
+    def fake_query(addr, fn, data, wait=True, timeout=None):
+        seen.append((fn, bytes(data), timeout))
         return _reply(0x00)
 
     conn._query_frame = fake_query
     conn.cmd_CFS_REWIND(DummyCmd({'SPOOL': 3, 'OP': 0, 'ADDR': 1}))
     conn.cmd_CFS_REWIND(DummyCmd({'SPOOL': 3, 'OP': 1, 'ADDR': 1}))
-    assert seen == [(0x11, bytes([0x04, 0x00])), (0x11, bytes([0x04, 0x01]))]
+    assert seen == [(0x11, bytes([0x04, 0x00]), conn.rewind_timeout),
+                    (0x11, bytes([0x04, 0x01]), conn.rewind_timeout)]
 
 
 def test_cmd_rewind_error_latches(conn):
-    conn._query_frame = lambda addr, fn, data, wait=True: _reply(0x19)
+    conn._query_frame = lambda addr, fn, data, wait=True, timeout=None: _reply(0x19)
     with pytest.raises(RuntimeError, match='rewind failed'):
         conn.cmd_CFS_REWIND(DummyCmd({'SPOOL': 2, 'OP': 0, 'ADDR': 1}))
     assert conn.error_state == 'rewind status 0x19'

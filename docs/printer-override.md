@@ -78,3 +78,28 @@ No feed, rewind, heater or motion command has been sent.
 - On the printer, `sensorless.cfg` `_IF_MOVE_XY` no longer calls `_IF_HOME_Z`, so XY homing does not lift Z.
   Backup: `/usr/data/printer_data/config/backup-pre-macro-fix-20261209_002819/sensorless.cfg`.
   Tradeoff: the 3 mm pre-home Z lift is gone. Keep the nozzle clear of the bed when homing XY.
+
+## Cutter and purge positions (`[cfs_positions]`)
+
+Stored in `printer.cfg` so they survive restarts. Set them only after maintenance (frame, belts, skew).
+
+1. Add the section to `printer.cfg` (the main file, not an include, so SAVE_CONFIG can write it):
+
+   ```
+   [cfs_positions]
+   ```
+
+2. Teach each point with the head at the position (HOME_XY first; CUT needs `cfs_cut` PRESSED):
+
+   ```
+   CFS_TEACH_POS NAME=PRECUT
+   CFS_TEACH_POS NAME=CUT
+   CFS_TEACH_POS NAME=PRECHUTE
+   CFS_TEACH_POS NAME=CHUTE
+   ```
+
+3. Run `SAVE_CONFIG` once. It writes `precut_x/y`, `cut_x/y`, `prechute_x/y`, `chute_x/y` into `[cfs_positions]`, then restarts Klipper.
+
+`extras/cfs_positions.py` provides `CFS_SAVE_POS` (used by `CFS_TEACH_POS`). `CFS_SAFE_MOVE` always moves Y to `precut_y - 30` before any X move, so the head never travels in X at the cutter line.
+
+Cut stroke values (`CFS_CUT_FILAMENT`): `CUT_SPEED` default 7000 mm/min (stock `box.cfg` `cut_velocity`), `ACCEL` default 5000 (stock `M204 S5000`). The guard (`CFS_CHECK_CUT`) runs Y at 1800 mm/min (homing speed).

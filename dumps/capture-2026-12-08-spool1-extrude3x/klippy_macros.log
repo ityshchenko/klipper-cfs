@@ -1,0 +1,165 @@
+2026-12-08 20:43:49,966 [verify_heater:handle_connect:41] Starting heater checks for extruder
+2026-12-08 20:43:49,967 [verify_heater:handle_connect:41] Starting heater checks for heater_bed
+2026-12-08 20:43:51,336 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL 
+2026-12-08 20:43:51,340 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL 
+2026-12-08 20:43:52,576 [webhooks:_process_request:260] webhooks: method:objects/subscribe,received {'objects': {'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu'
+2026-12-08 20:43:52,578 [webhooks:_handle_query:535] _handle_query objects/subscribe:{'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu': None, 'mcu leveling_mcu':
+2026-12-08 20:43:52,695 [webhooks:_handle_query:559] _handle_query after complete.wait:{'eventtime': 4686.148562999, 'status': {'webhooks': {'state': 'ready', 'state_message': 'Pri
+2026-12-08 20:43:52,700 [webhooks:_process_request:262] webhooks: method:objects/subscribe,finished {'objects': {'webhooks': ['state', 'state_message'], 'configfile': ['config', 's
+2026-12-08 20:43:53,702 [webhooks:_process_request:260] webhooks: method:objects/subscribe,received {'objects': {'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu'
+2026-12-08 20:43:53,704 [webhooks:_handle_query:535] _handle_query objects/subscribe:{'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu': None, 'mcu leveling_mcu':
+2026-12-08 20:43:53,820 [webhooks:_handle_query:559] _handle_query after complete.wait:{'eventtime': 4687.296587999, 'status': {'webhooks': {'state': 'ready', 'state_message': 'Pri
+2026-12-08 20:43:53,828 [webhooks:_process_request:262] webhooks: method:objects/subscribe,finished {'objects': {'webhooks': ['state', 'state_message'], 'configfile': ['config', 's
+2026-12-08 20:43:53,922 [webhooks:_process_request:260] webhooks: method:objects/subscribe,received {'objects': {'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu'
+2026-12-08 20:43:53,924 [webhooks:_handle_query:535] _handle_query objects/subscribe:{'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu': None, 'mcu leveling_mcu':
+2026-12-08 20:43:54,076 [webhooks:_handle_query:559] _handle_query after complete.wait:{'eventtime': 4687.547773332, 'status': {'webhooks': {'state': 'ready', 'state_message': 'Pri
+2026-12-08 20:43:54,079 [webhooks:_process_request:262] webhooks: method:objects/subscribe,finished {'objects': {'webhooks': ['state', 'state_message'], 'configfile': ['config', 's
+2026-12-08 20:45:42,988 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S230'},id:542927959
+2026-12-08 20:45:42,999 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'M104 S230'},id:542927959
+2026-12-08 20:45:43,095 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'IF_NEED_HOME'},id:543003465
+2026-12-08 20:45:43,437 [verify_heater:check_event:64] Heater extruder approaching new target of 230.000
+2026-12-08 20:46:40,539 [verify_heater:check_event:53] Heater extruder within range of 230.000
+2026-12-08 20:47:03,492 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'IF_NEED_HOME'},id:543003465
+2026-12-08 20:47:03,555 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_ERROR_CLEAR'},id:623497822
+2026-12-08 20:47:04,316 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_ERROR_CLEAR'},id:623497822
+2026-12-08 20:47:04,389 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_CHECK_MATERIAL'},id:624322831
+2026-12-08 20:47:04,392 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_CHECK_MATERIAL'},id:624322831
+2026-12-08 20:47:04,492 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_CUT_MATERIAL'},id:624394498
+2026-12-08 20:47:04,501 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_CUT_MATERIAL'},id:624394498
+2026-12-08 20:47:04,593 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_RETRUDE_MATERIAL'},id:624510063
+2026-12-08 20:47:04,600 [gcode:<lambda>:144] YJY K1X box_retrude_material 1
+2026-12-08 20:47:04,601 [gcode:<lambda>:144] YJY K1X box_retrude_material 2
+2026-12-08 20:47:04,676 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_RETRUDE_MATERIAL'},id:624510063
+2026-12-08 20:47:04,696 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_GO_TO_EXTRUDE_POS'},id:624681680
+2026-12-08 20:47:10,130 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_GO_TO_EXTRUDE_POS'},id:624681680
+2026-12-08 20:47:10,205 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_NOZZLE_CLEAN'},id:630140601
+2026-12-08 20:47:15,240 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_NOZZLE_CLEAN'},id:630140601
+2026-12-08 20:47:15,327 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_EXTRUDE_MATERIAL TNN=T1A'},id:635246266
+2026-12-08 20:47:16,989 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:47:17,050 [gcode:respond_info:332] flush_temp: 250
+2026-12-08 20:47:17,617 [verify_heater:check_event:64] Heater extruder approaching new target of 250.000
+2026-12-08 20:47:26,643 [verify_heater:check_event:53] Heater extruder within range of 250.000
+2026-12-08 20:47:58,505 [gcode:respond_info:332] buffer_state: 0x0
+2026-12-08 20:47:58,511 [gcode:<lambda>:144] Tn_inner_data[buffer]: 0
+2026-12-08 20:47:58,615 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_EXTRUDE_MATERIAL TNN=T1A'},id:635246266
+2026-12-08 20:47:58,721 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_EXTRUDER_EXTRUDE TNN=T1A'},id:678621751
+2026-12-08 20:48:05,913 [gcode:<lambda>:144] Tn_data[filament_useup]: 1
+2026-12-08 20:48:05,914 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_EXTRUDER_EXTRUDE TNN=T1A'},id:678621751
+2026-12-08 20:48:05,970 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_MATERIAL_FLUSH LEN=100 VELOCITY=300 TEMP=230'},id:685921967
+2026-12-08 20:48:32,152 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_MATERIAL_FLUSH LEN=100 VELOCITY=300 TEMP=230'},id:685921967
+2026-12-08 20:48:32,239 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'RESTORE_POSITION'},id:712159566
+2026-12-08 20:48:32,986 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'RESTORE_POSITION'},id:712159566
+2026-12-08 20:48:33,642 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S0'},id:713550051
+2026-12-08 20:48:33,645 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'M104 S0'},id:713550051
+2026-12-08 20:48:39,649 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S230'},id:719579168
+2026-12-08 20:48:39,655 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'M104 S230'},id:719579168
+2026-12-08 20:48:39,752 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'IF_NEED_HOME'},id:719661569
+2026-12-08 20:48:39,767 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'IF_NEED_HOME'},id:719661569
+2026-12-08 20:48:39,852 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_ERROR_CLEAR'},id:719788181
+2026-12-08 20:48:39,856 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_ERROR_CLEAR'},id:719788181
+2026-12-08 20:48:39,975 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_CHECK_MATERIAL'},id:719860518
+2026-12-08 20:48:39,978 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_CHECK_MATERIAL'},id:719860518
+2026-12-08 20:48:40,064 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_CUT_MATERIAL'},id:719985425
+2026-12-08 20:48:43,834 [gcode:respond_info:332] [box] cut sensor state:1
+2026-12-08 20:48:44,947 [gcode:respond_info:332] [box] cut to return OK
+2026-12-08 20:48:44,950 [gcode:respond_info:332] Cut sensor triggered.
+2026-12-08 20:48:44,957 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_CUT_MATERIAL'},id:719985425
+2026-12-08 20:48:45,072 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_RETRUDE_MATERIAL'},id:724980415
+2026-12-08 20:48:45,074 [gcode:<lambda>:144] YJY K1X box_retrude_material 1
+2026-12-08 20:48:45,655 [gcode:<lambda>:144] YJY K1X box_retrude_material 11:True
+2026-12-08 20:48:45,701 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:48:45,755 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:48:45,878 [gcode:respond_info:332] flush_temp: 250
+2026-12-08 20:48:45,885 [gcode:<lambda>:144] YJY K1X box_retrude_material 12:True
+2026-12-08 20:48:46,605 [gcode:<lambda>:144] YJY K1X box_retrude_material 13:True
+2026-12-08 20:49:16,323 [gcode:<lambda>:144] YJY K1X box_retrude_material 15:True
+2026-12-08 20:49:16,326 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_RETRUDE_MATERIAL'},id:724980415
+2026-12-08 20:49:16,413 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_GO_TO_EXTRUDE_POS'},id:756329140
+2026-12-08 20:49:19,049 [gcode:respond_info:332] [box] cut sensor state:0
+2026-12-08 20:49:21,568 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_GO_TO_EXTRUDE_POS'},id:756329140
+2026-12-08 20:49:21,618 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_NOZZLE_CLEAN'},id:761577667
+2026-12-08 20:49:26,577 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_NOZZLE_CLEAN'},id:761577667
+2026-12-08 20:49:26,627 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_EXTRUDE_MATERIAL TNN=T1A'},id:766580337
+2026-12-08 20:49:28,006 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:49:28,065 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:49:28,183 [gcode:respond_info:332] flush_temp: 250
+2026-12-08 20:49:28,931 [verify_heater:check_event:64] Heater extruder approaching new target of 250.000
+2026-12-08 20:49:37,939 [verify_heater:check_event:53] Heater extruder within range of 250.000
+2026-12-08 20:50:10,861 [gcode:respond_info:332] buffer_state: 0x0
+2026-12-08 20:50:10,868 [gcode:<lambda>:144] Tn_inner_data[buffer]: 0
+2026-12-08 20:50:10,988 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_EXTRUDE_MATERIAL TNN=T1A'},id:766580337
+2026-12-08 20:50:11,005 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_EXTRUDER_EXTRUDE TNN=T1A'},id:810998744
+2026-12-08 20:50:11,009 [gcode:<lambda>:144] Tn_data[filament_useup]: 0
+2026-12-08 20:50:11,009 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_EXTRUDER_EXTRUDE TNN=T1A'},id:810998744
+2026-12-08 20:50:11,106 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_MATERIAL_FLUSH LEN=100 VELOCITY=300 TEMP=230'},id:811020390
+2026-12-08 20:50:44,164 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_MATERIAL_FLUSH LEN=100 VELOCITY=300 TEMP=230'},id:811020390
+2026-12-08 20:50:44,268 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'RESTORE_POSITION'},id:844172836
+2026-12-08 20:50:45,012 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'RESTORE_POSITION'},id:844172836
+2026-12-08 20:50:45,677 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S0'},id:845603977
+2026-12-08 20:50:45,680 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'M104 S0'},id:845603977
+2026-12-08 20:55:10,544 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S230'},id:110464232
+2026-12-08 20:55:10,552 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'M104 S230'},id:110464232
+2026-12-08 20:55:10,645 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'IF_NEED_HOME'},id:110557115
+2026-12-08 20:55:10,654 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'IF_NEED_HOME'},id:110557115
+2026-12-08 20:55:10,676 [verify_heater:check_event:64] Heater extruder approaching new target of 230.000
+2026-12-08 20:55:10,747 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_ERROR_CLEAR'},id:110663655
+2026-12-08 20:55:10,752 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_ERROR_CLEAR'},id:110663655
+2026-12-08 20:55:10,848 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_CHECK_MATERIAL'},id:110758037
+2026-12-08 20:55:10,850 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_CHECK_MATERIAL'},id:110758037
+2026-12-08 20:55:10,950 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_CUT_MATERIAL'},id:110854048
+2026-12-08 20:55:14,535 [gcode:respond_info:332] [box] cut sensor state:1
+2026-12-08 20:55:15,573 [gcode:respond_info:332] [box] cut to return OK
+2026-12-08 20:55:15,576 [gcode:respond_info:332] Cut sensor triggered.
+2026-12-08 20:55:15,580 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_CUT_MATERIAL'},id:110854048
+2026-12-08 20:55:15,669 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_RETRUDE_MATERIAL'},id:115601676
+2026-12-08 20:55:15,672 [gcode:<lambda>:144] YJY K1X box_retrude_material 1
+2026-12-08 20:55:15,937 [gcode:<lambda>:144] YJY K1X box_retrude_material 11:True
+2026-12-08 20:55:15,986 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:55:16,041 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:55:16,160 [gcode:respond_info:332] flush_temp: 250
+2026-12-08 20:55:16,169 [gcode:<lambda>:144] YJY K1X box_retrude_material 12:True
+2026-12-08 20:55:16,549 [gcode:<lambda>:144] YJY K1X box_retrude_material 13:True
+2026-12-08 20:56:03,850 [verify_heater:check_event:53] Heater extruder within range of 250.000
+2026-12-08 20:56:36,650 [gcode:<lambda>:144] YJY K1X box_retrude_material 15:True
+2026-12-08 20:56:36,651 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_RETRUDE_MATERIAL'},id:115601676
+2026-12-08 20:56:36,729 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_GO_TO_EXTRUDE_POS'},id:196659643
+2026-12-08 20:56:39,355 [gcode:respond_info:332] [box] cut sensor state:0
+2026-12-08 20:56:41,852 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_GO_TO_EXTRUDE_POS'},id:196659643
+2026-12-08 20:56:41,958 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_NOZZLE_CLEAN'},id:201858167
+2026-12-08 20:56:46,916 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_NOZZLE_CLEAN'},id:201858167
+2026-12-08 20:56:46,964 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_EXTRUDE_MATERIAL TNN=T1A'},id:206923641
+2026-12-08 20:56:48,259 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:56:48,314 [gcode:respond_info:332] max_volumetric_speed: 18
+2026-12-08 20:56:48,432 [gcode:respond_info:332] flush_temp: 250
+2026-12-08 20:57:12,740 [gcode:respond_info:332] buffer_state: 0x0
+2026-12-08 20:57:12,744 [gcode:<lambda>:144] Tn_inner_data[buffer]: 0
+2026-12-08 20:57:12,850 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_EXTRUDE_MATERIAL TNN=T1A'},id:206923641
+2026-12-08 20:57:12,909 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_EXTRUDER_EXTRUDE TNN=T1A'},id:232851858
+2026-12-08 20:57:12,911 [gcode:<lambda>:144] Tn_data[filament_useup]: 0
+2026-12-08 20:57:12,912 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_EXTRUDER_EXTRUDE TNN=T1A'},id:232851858
+2026-12-08 20:57:13,017 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_MATERIAL_FLUSH LEN=100 VELOCITY=300 TEMP=230'},id:232924186
+2026-12-08 20:57:42,640 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_MATERIAL_FLUSH LEN=100 VELOCITY=300 TEMP=230'},id:232924186
+2026-12-08 20:57:42,682 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'RESTORE_POSITION'},id:262651766
+2026-12-08 20:57:43,443 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'RESTORE_POSITION'},id:262651766
+2026-12-08 20:57:44,085 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S0'},id:264024662
+2026-12-08 20:57:44,092 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'M104 S0'},id:264024662
+2026-12-08 21:00:48,874 [verify_heater:handle_connect:41] Starting heater checks for extruder
+2026-12-08 21:00:48,874 [verify_heater:handle_connect:41] Starting heater checks for heater_bed
+2026-12-08 21:00:50,377 [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL 
+2026-12-08 21:00:50,380 [webhooks:_process_request:262] webhooks: method:gcode/script,finished {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL 
+2026-12-08 21:00:50,975 [webhooks:_process_request:260] webhooks: method:objects/subscribe,received {'objects': {'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu'
+2026-12-08 21:00:50,976 [webhooks:_handle_query:535] _handle_query objects/subscribe:{'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu': None, 'mcu leveling_mcu':
+2026-12-08 21:00:51,084 [webhooks:_handle_query:559] _handle_query after complete.wait:{'eventtime': 5704.549213499, 'status': {'webhooks': {'state': 'ready', 'state_message': 'Pri
+2026-12-08 21:00:51,086 [webhooks:_process_request:262] webhooks: method:objects/subscribe,finished {'objects': {'webhooks': ['state', 'state_message'], 'configfile': ['config', 's
+2026-12-08 21:00:51,176 [webhooks:_process_request:260] webhooks: method:objects/subscribe,received {'objects': {'webhooks': None, 'print_stats': None, 'temperature_sensor mcu_temp
+2026-12-08 21:00:51,178 [webhooks:_handle_query:535] _handle_query objects/subscribe:{'webhooks': None, 'print_stats': None, 'temperature_sensor mcu_temp': None, 'temperature_senso
+2026-12-08 21:00:51,300 [webhooks:_handle_query:559] _handle_query after complete.wait:{'eventtime': 5704.800085999, 'status': {'webhooks': {'state': 'ready', 'state_message': 'Pri
+2026-12-08 21:00:51,303 [webhooks:_process_request:262] webhooks: method:objects/subscribe,finished {'objects': {'webhooks': ['state', 'state_message'], 'print_stats': ['filename',
+2026-12-08 21:00:51,373 [webhooks:_process_request:260] webhooks: method:objects/subscribe,received {'objects': {'webhooks': None, 'print_stats': None, 'temperature_sensor mcu_temp
+2026-12-08 21:00:51,374 [webhooks:_handle_query:535] _handle_query objects/subscribe:{'webhooks': None, 'print_stats': None, 'temperature_sensor mcu_temp': None, 'temperature_senso
+2026-12-08 21:00:51,546 [webhooks:_handle_query:559] _handle_query after complete.wait:{'eventtime': 5705.050430165, 'status': {'webhooks': {'state': 'ready', 'state_message': 'Pri
+2026-12-08 21:00:51,548 [webhooks:_process_request:262] webhooks: method:objects/subscribe,finished {'objects': {'webhooks': ['state', 'state_message'], 'print_stats': ['filename',
+2026-12-08 21:00:51,612 [webhooks:_process_request:260] webhooks: method:objects/subscribe,received {'objects': {'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu'
+2026-12-08 21:00:51,615 [webhooks:_handle_query:535] _handle_query objects/subscribe:{'webhooks': None, 'configfile': None, 'mcu': None, 'mcu nozzle_mcu': None, 'mcu leveling_mcu':
+2026-12-08 21:00:51,806 [webhooks:_handle_query:559] _handle_query after complete.wait:{'eventtime': 5705.302552165, 'status': {'webhooks': {'state': 'ready', 'state_message': 'Pri
+2026-12-08 21:00:51,809 [webhooks:_process_request:262] webhooks: method:objects/subscribe,finished {'objects': {'webhooks': ['state', 'state_message'], 'configfile': ['config', 's

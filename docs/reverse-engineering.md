@@ -125,3 +125,22 @@ slots 1 to 4. The Cube capture shows `T1D` as `08`. The driver sends `1 << (SPOO
 Feed sequence: start `10 <mask> 00 00`, poll `10 <mask> 05 00`, stop `10 <mask> 06 00`.
 See `docs/session-findings-2026-12-09.md`.
 
+
+## Addendum (2026-12-09): feed timing and sequence from the factory capture
+
+Source: `dumps/capture-2026-12-08-spool1-extrude3x/frames_decoded.txt`, feeds at 20:47:28 and 20:49:40.
+Labels: **[log]** seen in capture, **[inf]** inferred.
+
+- **[log] Start reply is slow.** `10 01 00 00` at 20:47:28.145 was answered at 20:47:32.637 (4.5 s).
+  The second feed at 20:49:40.286 was answered at 20:49:44.700 (4.4 s). The driver waited 3 s and
+  timed out on 2026-12-09. Driver now waits `feed_start_timeout` (6 s).
+- **[log] Sub 04 follows the start.** After the start reply the factory sends `10 01 04 00` (reply
+  status 00, no data), then polls `10 01 05 00` about every 2 s.
+- **[log] Non-zero status ends motion.** The poll reply `01 0c 10 <float>` (status 0x0C, length still
+  changing) appears at 20:47:46.180 and 20:49:58.214. The factory then sends `10 01 04 00`, then
+  `10 01 06 00`. Both return an empty reply (status 00).
+- **[log] 0x0C at a flat length too.** `21:38:30` and `21:38:38` in the stall capture show status 0x0C
+  with the length flat. The stop sequence is the same.
+- **[inf] Meaning of 0x0C.** Box-side stop. Not yet known whether it means success (filament reached
+  the target) or a fault. The driver still treats it as an error until a physical test shows which.
+- **[log] Rewind status 0x19.** `01 19 11` at 21:37:14 (rewind, no data). Not yet explained.

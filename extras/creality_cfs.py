@@ -81,6 +81,22 @@ def run_feed(start, poll, stop, pause, length, interval, stall_polls,
         stop()
 
 
+class CfsSpoolSensor:
+    """Filament-sensor style status for one spool, from the driver's presence cache.
+
+    Registered as the object 'filament_switch_sensor spoolN' so UIs that list
+    filament sensors can show it. It has no switch pin. Unknown reads as not detected.
+    """
+    def __init__(self, conn, slot):
+        self.conn = conn
+        self.slot = slot
+
+    def get_status(self, eventtime=None):
+        mask = self.conn._presence_mask
+        detected = bool(mask is not None and mask & (1 << (self.slot - 1)))
+        return {'filament_detected': detected, 'enabled': True}
+
+
 class CfsConnection:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -158,6 +174,17 @@ class CfsConnection:
                                                   default=3, minval=1)
         self._heartbeat_misses = 0
         self._closing = False
+        # Spool presence (fn filament_sensor_fn, 0x08), cached for get_status().
+        # Read every presence_interval seconds from the heartbeat. 0 disables it.
+        self.presence_interval = config.getfloat('presence_interval',
+                                                 default=30.0, minval=0.)
+        self._presence_mask = None
+        self._presence_time = None
+        self._presence_next = 0.
+        for slot in range(1, 5):
+            self.printer.add_object(
+                'filament_switch_sensor spool%d' % slot,
+                CfsSpoolSensor(self, slot))
 
         self._serial = None
         self._rx_queue = Queue()
@@ -177,6 +204,9 @@ class CfsConnection:
                                     desc=self.cmd_CFS_DISCONNECT_help)
         self.gcode.register_command('CFS_STATUS', self.cmd_CFS_STATUS,
                                     desc=self.cmd_CFS_STATUS_help)
+        self.gcode.register_command(
+            'CFS_PRESENCE', self.cmd_CFS_PRESENCE,
+            desc='Read spool presence now and show detected state per spool')
         self.gcode.register_command('CFS_SEND_HEX', self.cmd_CFS_SEND_HEX,
                                     desc=self.cmd_CFS_SEND_HEX_help)
         self.gcode.register_command('CFS_QUERY', self.cmd_CFS_QUERY,
@@ -377,6 +407,7 @@ class CfsConnection:
                     logging.info('cfs: reconnected')
             elif self._probe():
                 self._heartbeat_misses = 0
+                self._maybe_refresh_presence()
             else:
                 self._heartbeat_misses += 1
                 logging.warning('cfs: heartbeat miss %d of %d',
@@ -459,6 +490,54 @@ class CfsConnection:
         self._disconnect()
 
     cmd_CFS_STATUS_help = 'Report CFS link state.'
+    def _cache_presence(self, mask):
+        self._presence_mask = mask
+        self._presence_time = self.reactor.monotonic()
+
+    def _read_presence(self, addr=None):
+        """Query fn filament_sensor_fn and cache the slot bitmask. Raises on a bad reply."""
+        result = self._query_frame(addr or self.default_addr,
+                                   self.filament_sensor_fn, b'\x00', wait=True)
+        parsed = result['parsed']
+        if parsed['status'] != 0 or not parsed['data']:
+            raise ValueError('presence reply status 0x%02X data %s'
+                             % (parsed['status'], _to_hex(parsed['data'])))
+        self._cache_presence(parsed['data'][0])
+        return parsed['data'][0]
+
+    def _maybe_refresh_presence(self):
+        if self.presence_interval <= 0. or \
+                self.reactor.monotonic() < self._presence_next:
+            return
+        self._presence_next = self.reactor.monotonic() + self.presence_interval
+        try:
+            self._read_presence()
+        except Exception as e:
+            logging.warning('cfs: presence read failed: %s', e)
+
+    def get_status(self, eventtime=None):
+        """Per-spool presence for printer.creality_cfs.* (like a filament sensor)."""
+        mask = self._presence_mask
+        status = {
+            'mask': mask,
+            'loaded_spools': self._format_slot_mask(mask)
+                             if mask is not None else '',
+            'age': (round(self.reactor.monotonic() - self._presence_time, 1)
+                    if self._presence_time is not None else None),
+        }
+        for index in range(4):
+            key = 'spool%d_detected' % (index + 1)
+            status[key] = (bool(mask & (1 << index))
+                           if mask is not None else None)
+        return status
+
+    def cmd_CFS_PRESENCE(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        mask = self._read_presence(addr)
+        gcmd.respond_info('cfs_presence: mask 0x%02X loaded %s' % (
+            mask, self._format_slot_mask(mask)))
+
     def cmd_CFS_STATUS(self, gcmd):
         status = {
             'name': self.name,
@@ -685,6 +764,8 @@ class CfsConnection:
                                    wait=True)
         pdata = result['parsed']['data']
         mask = pdata[0] if pdata else None
+        if mask is not None and result['parsed']['status'] == 0:
+            self._cache_presence(mask)
         status = {
             'raw': _to_hex(result['rx']),
             'status_code': result['parsed']['status'],

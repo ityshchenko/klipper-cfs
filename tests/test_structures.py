@@ -38,7 +38,11 @@ class DummyGcode:
 class DummyPrinter:
     def __init__(self):
         self.reactor = DummyReactor()
+        self.objects = {}
         self.gcode = DummyGcode()
+
+    def add_object(self, name, obj):
+        self.objects[name] = obj
 
     def get_reactor(self):
         return self.reactor
@@ -268,3 +272,62 @@ def test_cmd_move_distance_payloads(conn):
     conn.cmd_CFS_MOVE_DISTANCE(DummyCmd({'ADDR': 1, 'DIST': 25, 'SPOOL': 2}))
     assert calls[0] == (1, conn.move_distance_fn, b'\x00\x32', True)
     assert calls[1] == (1, conn.move_distance_fn, b'\x02\x00\x19', True)
+
+
+def test_get_status_reports_per_spool_presence(conn):
+    conn._cache_presence(0x0D)
+    status = conn.get_status()
+    assert status['mask'] == 0x0D
+    assert status['loaded_spools'] == '1,3,4'
+    assert status['spool1_detected'] is True
+    assert status['spool2_detected'] is False
+    assert status['spool3_detected'] is True
+    assert status['spool4_detected'] is True
+
+
+def test_get_status_unknown_before_first_read(conn):
+    status = conn.get_status()
+    assert status['mask'] is None
+    assert status['spool1_detected'] is None
+
+
+def test_presence_read_caches_mask_and_rejects_bad_status(conn):
+    conn._connected = True
+    conn._serial = object()
+    conn._query_frame = lambda addr, fn, data, wait=True: {
+        'tx': b'\xF7', 'rx': b'',
+        'parsed': {'status': 0, 'fn': fn, 'data': b'\x0f'},
+    }
+    assert conn._read_presence(1) == 0x0F
+    assert conn.get_status()['spool4_detected'] is True
+    conn._query_frame = lambda addr, fn, data, wait=True: {
+        'tx': b'\xF7', 'rx': b'',
+        'parsed': {'status': 0x0C, 'fn': fn, 'data': b''},
+    }
+    try:
+        conn._read_presence(1)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('bad presence reply was accepted')
+    assert conn.get_status()['mask'] == 0x0F
+
+
+def test_presence_refresh_respects_interval(conn):
+    calls = []
+    conn.presence_interval = 30.0
+    conn._read_presence = lambda addr=None: calls.append(addr) or 0x01
+    conn.reactor = type('R', (), {'monotonic': staticmethod(lambda: 100.0)})()
+    conn._maybe_refresh_presence()
+    conn._maybe_refresh_presence()
+    assert len(calls) == 1
+    conn.presence_interval = 0.
+    conn._presence_next = 0.
+    conn._maybe_refresh_presence()
+    assert len(calls) == 1
+
+
+def test_spool_sensors_report_filament_detected(conn):
+    conn._cache_presence(0x0D)
+    assert conn.printer.objects['filament_switch_sensor spool3'].get_status()['filament_detected'] is True
+    assert conn.printer.objects['filament_switch_sensor spool2'].get_status()['filament_detected'] is False

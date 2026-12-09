@@ -103,3 +103,18 @@ Stored in `printer.cfg` so they survive restarts. Set them only after maintenanc
 `extras/cfs_positions.py` provides `CFS_SAVE_POS` (used by `CFS_TEACH_POS`). `CFS_SAFE_MOVE` always moves Y to `precut_y - 30` before any X move, so the head never travels in X at the cutter line.
 
 Cut stroke values (`CFS_CUT_FILAMENT`): `CUT_SPEED` default 7000 mm/min (stock `box.cfg` `cut_velocity`), `ACCEL` default 5000 (stock `M204 S5000`). The guard (`CFS_CHECK_CUT`) runs Y at 1800 mm/min (homing speed).
+
+## Spool presence status (`printer.creality_cfs`)
+
+The driver reads spool presence with fn `0x08` (payload `00`, reply = slot bitmask, `01 02 04 08` for slots 1 to 4). It caches the result and exposes it like a filament sensor:
+
+- `printer.creality_cfs.spool1_detected` ... `spool4_detected`: True, False, or None before the first read.
+- `printer.creality_cfs.mask`, `loaded_spools`, `age` (seconds since the read).
+
+The cache refreshes every `presence_interval` seconds (default 30, `0` disables) from the heartbeat, and on `CFS_PRESENCE` or `CFS_FILAMENT_STATUS`. Presence is not yet used for anything except `CFS_UNLOAD_ALL`.
+
+**Pause hook (not wired yet).** The plan is to pause the print when the active spool reports not detected, by checking `spool<N>_detected` for the active slot from a Klipper event or a macro. Not done. Do not rely on it to stop a print until this note is removed.
+
+## CFS_UNLOAD_ALL (force rewind of one spool)
+
+`CFS_UNLOAD_ALL` rewinds one spool (OP 0, then OP 1). It is the active spool (`CFS_STATE active_spool`), or the lowest spool the box reports present if none is set. It no longer rewinds all four, since empty slots and a failed rewind stopped the old chain. After a restart `active_spool` is 0, so run `CFS_PRESENCE` and check the spool before running it.

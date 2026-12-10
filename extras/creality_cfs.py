@@ -58,6 +58,17 @@ STATUS_NAMES = {
 }
 
 
+def _path_spool(mask):
+    if mask is None:
+        return None
+    if mask == 0:
+        return 0
+    for index in range(4):
+        if mask == 1 << index:
+            return index + 1
+    return -1
+
+
 def status_name(code):
     """'0x0C EXTRUDE_ERR8' style text for a reply status byte."""
     return "0x%02X %s" % (code, STATUS_NAMES.get(code, "unknown"))
@@ -317,6 +328,9 @@ class CfsConnection:
         self._presence_next = 0.0
         # Last buffer byte from CFS_BUFFER_STATUS (0 middle, 1 full, 2 empty).
         self._buffer_state = None
+        # Connections bank (08 01): mask of the slot whose filament is in the shared
+        # path (capture 2026-12-10: slot mask after a load, 00 after a rewind).
+        self._path_mask = None
         # Last reply status seen by _query_frame.
         self._last_status = None
         # Result of the last CFS_FEED: spool, reason, length (box counter,
@@ -826,6 +840,10 @@ class CfsConnection:
             "last_feed_spool": self._last_feed["spool"],
             "last_feed_reason": self._last_feed["reason"],
             "last_feed_length": self._last_feed["length"],
+            # From the last CFS_FILAMENT_STATUS DATA_HEX=01. path_spool is the
+            # slot number for a single bit, 0 for an empty path, -1 otherwise.
+            "path_mask": self._path_mask,
+            "path_spool": _path_spool(self._path_mask),
         }
         for index in range(4):
             key = "spool%d_detected" % (index + 1)
@@ -1191,6 +1209,8 @@ class CfsConnection:
         # (2026-12-10 02:20:37) and must not overwrite the cache.
         if mask is not None and result["parsed"]["status"] == 0 and data == b"\x00":
             self._cache_presence(mask)
+        if mask is not None and result["parsed"]["status"] == 0 and data == b"\x01":
+            self._path_mask = mask
         status = {
             "raw": _to_hex(result["rx"]),
             "status_code": result["parsed"]["status"],

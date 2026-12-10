@@ -228,3 +228,21 @@ def test_connections_bank_does_not_overwrite_presence(conn):
     # Request frames as in the Cube capture (21:25:18 and 21:33:37).
     assert conn._serial.writes == [_bytes("f70104ff0800db"), _bytes("f70104ff0801dc")]
     assert conn.get_status()["mask"] == 0x0F
+
+
+def test_connections_bank_reports_slot_in_path(conn):
+    # Capture 2026-12-10 (dumps/capture-2026-12-10-feed-spools-2-4): bank 01
+    # read 02 / 04 / 08 after the slot 2 / 3 / 4 loads and 00 after rewinds.
+    assert conn.get_status()["path_spool"] is None
+    conn._serial = FakeSerial(
+        conn, [["f70104000808c8"], ["f70104000800f0"], ["f70104000802fe"]]
+    )
+    conn.cmd_CFS_FILAMENT_STATUS(DummyCmd({"DATA_HEX": "01"}))
+    assert conn.get_status()["path_mask"] == 0x08
+    assert conn.get_status()["path_spool"] == 4
+    conn.cmd_CFS_FILAMENT_STATUS(DummyCmd({"DATA_HEX": "01"}))
+    assert conn.get_status()["path_spool"] == 0
+    # Bank 00 does not touch the path cache.
+    conn.cmd_CFS_FILAMENT_STATUS(DummyCmd({}))
+    assert conn.get_status()["path_spool"] == 0
+    assert conn.get_status()["mask"] == 0x02

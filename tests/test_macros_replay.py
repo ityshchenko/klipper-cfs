@@ -361,7 +361,8 @@ def test_purge_extrudes_load_plus_purge_then_bumps_chute(conn):
     assert o[-1] == "RESTORE_GCODE_STATE NAME=CFS_PURGE"
     e = o.index("G1 E140.0 F300.0")
     assert "G1 Y305.5 F12000.0" in o[:e]  # at CHUTE before extruding
-    bumps = o[e + 2 : e + 6]  # after M400
+    assert o[e + 1 : e + 3] == ["M400", "G4 P2000"]  # purge_dwell before the bumps
+    bumps = o[e + 3 : e + 7]
     # Each bump starts chute_bump_back (10 mm) behind PRECHUTE.
     assert bumps == [
         "G1 Y282.5 F7000",
@@ -369,7 +370,7 @@ def test_purge_extrudes_load_plus_purge_then_bumps_chute(conn):
         "G1 Y282.5 F7000",
         "G1 Y305.5 F7000",
     ]
-    assert o[e + 6] == "G1 Y292.5 F12000"
+    assert o[e + 7] == "G1 Y292.5 F12000"
     assert not [m for m in o if m.startswith("G1 X") and o.index(m) > e]
 
 
@@ -441,3 +442,63 @@ def test_safe_move_backs_off_only_when_x_travels(conn):
         "G1 Y292.5 F12000.0",
         "M400",
     ]
+
+
+PATH_SLOT4 = [("f70104ff0801dc", "f70104000808c8")]  # 08 01 -> 08 (03:28:38)
+PATH_EMPTY = [("f70104ff0801dc", "f70104000800f0")]  # 08 01 -> 00 (02:31:45)
+
+
+def _detect(conn, path, new_spool, at_sensor):
+    conn._serial = CaptureSerial(conn, path)
+    conn.sensor.detected = at_sensor
+    r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    _homed(r)
+    r.run("CFS_CHANGE_SPOOL SPOOL=%d" % new_spool)
+    st = r.variables["CFS_STATE"]
+    assert st["change_stage"] == "detect"
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert conn._serial.done()
+    assert st["change_stage"] == "detect_check"
+    return r, st
+
+
+def test_change_after_restart_takes_loaded_spool_from_box(conn):
+    # [dump] After the 03:31 restart spool 4 was loaded but active_spool was 0.
+    # The box connections bank reads 08: spool 4 is the old spool, so the
+    # change cuts and rewinds it.
+    r, st = _detect(conn, PATH_SLOT4, 3, True)
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert st["active_spool"] == 4
+    assert st["change_stage"] == "start"
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert st["change_stage"] == "cut"
+
+
+def test_change_after_restart_to_the_loaded_spool_moves_nothing(conn):
+    # [dump] 08 01 -> 08, then PRINT mode 04 08 00 (as after the slot 4 load).
+    r, st = _detect(conn, PATH_SLOT4, 4, True)
+    conn._serial = CaptureSerial(conn, SLOT4_PRINT_MODE)
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert conn._serial.done()
+    assert st["active_spool"] == 4 and st["change_stage"] == ""
+    assert not [m for m in r.other if m.startswith("G1")]
+
+
+def test_first_load_from_any_spool_skips_cut_and_unload(conn):
+    # [dump] Path 00 and the sensor clear: nothing loaded. Spool 1 is out of
+    # service, so the first load must not depend on it (no CFS_UNLOAD_ALL).
+    r, st = _detect(conn, PATH_EMPTY, 3, False)
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert st["change_stage"] == "start" and st["active_spool"] == 0
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert st["change_stage"] == "park"
+    assert conn._serial.writes == [bytes.fromhex("f70104ff0801dc")]
+
+
+def test_change_refuses_unknown_filament_at_the_sensor(conn):
+    # [logic] Box path empty but filament at the extruder sensor.
+    r, st = _detect(conn, PATH_EMPTY, 3, True)
+    with pytest.raises(MacroError, match="cannot tell which spool"):
+        r.run_delayed("_CFS_CHANGE_NEXT")
+    assert st["change_stage"] == "" and st["error"] == "unknown_loaded"
+    assert not [m for m in r.other if m.startswith("G1")]

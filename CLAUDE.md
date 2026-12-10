@@ -22,10 +22,12 @@ tools/
   add_cfs_markers.py         adds M118 markers to a G-code file
   check_klipper_cfg.py       static Klipper config check (CI)
   check_target.py            target-board check (CI); target/k1max-klippy-env.txt = printer packages
+  coverage_markdown.py       combined coverage as Markdown for the CI summary and PR comment
 dumps/<date>-<topic>/      captures, decoded frames, klippy windows, README with labelled findings
 docs/                      reverse engineering, test procedures, printer override and revert, ERR8 review
 .claude/skills/            klipper-compat, cfs-hardware-debug
-.github/                   CI workflow, Dependabot
+.github/                   CI and test-report workflows, Dependabot
+tox.ini                    test environments: py38, py311..py315, target (printer pins), coverage
 scripts/cfs_cli.py         broken, do not use
 ```
 
@@ -52,25 +54,29 @@ Tests (the `--override-ini` flag is required: `pyproject.toml` points `pythonpat
   ```bash
   python tools/check_klipper_cfg.py      # Klipper config syntax: includes, decimal ints, no {# #}, templates compile, CFS_* commands exist
   python3.8 tools/check_target.py        # runtime imports and deps available on the printer (tools/target/k1max-klippy-env.txt)
-  UV_PYTHON_DOWNLOADS=automatic UV_PYTHON_PREFERENCE=managed uv run --no-project --python 3.8 --with pytest \
-      --with pyserial==3.4 --with jinja2==2.11.3 --with markupsafe==1.1.1 python -m pytest -q --override-ini=pythonpath=.
+  export UV_PYTHON_DOWNLOADS=automatic UV_PYTHON_PREFERENCE=managed
+  uvx --with tox-uv tox -p auto          # all of tox.ini: py38, py311..py315, target, coverage
+  uvx --with tox-uv tox -e target        # check_target + config check + tests on 3.8 with the printer's pyserial, Jinja2, MarkupSafe
   ```
 
-  The local uv (nix) never downloads Pythons by default; the two variables allow it for one command.
+  The local uv (nix) never downloads Pythons by default; the two variables allow it. tox environments come from `uv.lock` (tox-uv), except `target`, which pins the printer's versions. Other versions run the same way (`tox -e py310`). Reports go to `reports/` (gitignored): `junit-<env>.xml`, `coverage-data/`, and `coverage.md`, `coverage.xml`, `html/` from `tox -e coverage`.
 - **Python floor 3.8** (the printer runs CPython 3.8.2 on mipsel, `tools/target/k1max-klippy-env.txt`). When it changes, bump these together:
   - `target-version` in `pyproject.toml`;
   - `-t=3.8-` in `.pre-commit-config.yaml`;
-  - `TARGET_PYTHON` and the pins in `.github/workflows/ci.yml`;
+  - `[testenv:target]` in `tox.ini`, and `TARGET_PYTHON` and the pins in `.github/workflows/ci.yml`;
   - the target env file.
 - Code style: no `from __future__ import annotations`. Runtime code in `extras/` and `tools/` must stay stdlib plus pyserial.
 - `scripts/cfs_cli.py` does not import (it uses `typer` with undefined names and references removed commands). Do not run or rely on it.
 
 CI (`.github/workflows/ci.yml`) runs these jobs:
 - `lint`: pre-commit;
-- `tests`: CPython 3.8 to 3.14;
-- `target-board`: `check_target.py`, plus the tests on 3.8 with the printer's pyserial, Jinja2 and MarkupSafe;
+- `tests`: `tox -e <env>` for 3.8 (the printer; end of life) and the supported CPythons, 3.11 to 3.15. 3.9 and 3.10 are end of life and not in the matrix;
+- `target-board`: `tox -e target`;
+- `reports`: combines coverage, writes the test table and coverage to the run summary, and uploads `coverage-report` (xml, md, html). Each test job uploads `reports-<env>`;
 - `klipper-config`;
 - `secrets`: gitleaks over the full history.
+
+`.github/workflows/test-report.yml` runs after CI (`workflow_run`, from the default branch, so it has write access also for fork and Dependabot PRs). It posts the "Test results" check run and PR comment from the JUnit files, and a sticky coverage comment. It treats artifacts as data and finds the PR number through the API.
 
 `.github/dependabot.yml` updates uv and actions weekly. It ignores pyserial, Jinja2 and MarkupSafe, which the printer pins.
 

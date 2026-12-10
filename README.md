@@ -155,6 +155,7 @@ Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
 ```sh
 uv sync --extra dev
 .venv/bin/python -m pytest -q --override-ini="pythonpath=."
+uvx --with tox-uv tox -p auto           # Python 3.8 (the printer), 3.11-3.15, printer pins, coverage
 pre-commit install                      # once per clone
 git config diff.generated.binary true   # once per clone: hide uv.lock and dumps/ in git diff
 pre-commit run --all-files     # ruff, vermin (Python 3.8), gitleaks, Klipper config check

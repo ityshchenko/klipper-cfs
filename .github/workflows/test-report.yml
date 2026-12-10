@@ -1,0 +1,62 @@
+name: Test report
+
+# Publishes the CI reports to the commit and the pull request. It runs from the
+# default branch with write access, also for PRs from forks and Dependabot,
+# whose CI token is read-only. Artifacts are treated as data only: nothing from
+# them is executed or interpolated into a shell.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish test results
+    if: ${{ github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read        # download the CI run's artifacts
+      checks: write        # "Test results" check run on the commit
+      pull-requests: write # comments on the PR
+      contents: read
+    steps:
+      - name: Download reports
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: artifacts
+
+      - name: Test results (check run and PR comment)
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          commit: ${{ github.event.workflow_run.head_sha }}
+          event_file: artifacts/event-file/event.json
+          event_name: ${{ github.event.workflow_run.event }}
+          files: artifacts/reports-*/junit-*.xml
+          check_name: Test results
+          comment_title: Test results
+          report_suite_logs: error
+
+      # The PR number comes from the API (by head commit), not from the artifact.
+      - name: Find the pull request
+        id: pr
+        if: ${{ github.event.workflow_run.event == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number=$(gh pr list --repo "$REPO" --state open --search "$HEAD_SHA" --json number --jq '.[0].number // empty')
+          case "$number" in (''|*[!0-9]*) echo "no open PR for $HEAD_SHA"; exit 0;; esac
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Coverage comment
+        if: ${{ steps.pr.outputs.number != '' && hashFiles('artifacts/coverage-report/coverage.md') != '' }}
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: coverage
+          number: ${{ steps.pr.outputs.number }}
+          path: artifacts/coverage-report/coverage.md

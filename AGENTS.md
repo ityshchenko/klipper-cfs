@@ -8,7 +8,8 @@ Guide for coding agents. The full guide is [CLAUDE.md](CLAUDE.md): project struc
 - Lint and checks: `pre-commit run --all-files` (ruff, vermin 3.8, gitleaks, Klipper config check).
 - Config check: `python tools/check_klipper_cfg.py`. Target check: `python3.8 tools/check_target.py`.
 - Target: K1 Max, mipsel, CPython 3.8.2, pyserial 3.4, Jinja2 2.11.3 (`tools/target/k1max-klippy-env.txt`). Runtime code stays stdlib plus pyserial. No `from __future__ import annotations`.
-- CI (`.github/workflows/ci.yml`) runs lint, tests on CPython 3.8 to 3.14, the target-board job, the config check and gitleaks.
+- All Python versions: `uvx --with tox-uv tox -p auto` (3.8, 3.11 to 3.15, the printer's pins, coverage; reports in `reports/`).
+- CI (`.github/workflows/ci.yml`) runs lint, tox per version, the target-board job, the config check and gitleaks. `test-report.yml` posts the results and coverage to PRs.
 
 ## Rules
 

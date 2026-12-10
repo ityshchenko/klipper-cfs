@@ -4,8 +4,7 @@ version = "0.1.0"
 description = "A Python module for controlling the Creality File System (CFS) from Klipper firmware"
 readme = "README.md"
 requires-python = ">=3.8"
-license = "GPL-3.0-or-later"
-license-files = ["LICEN[CS]E*"]
+license = { text = "GPL-3.0-or-later" }  # table form: setuptools on 3.8 (<=75.3) rejects SPDX strings
 authors = [
     {name = "Klipper-CFS Contributors"}
 ]
@@ -36,7 +35,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]

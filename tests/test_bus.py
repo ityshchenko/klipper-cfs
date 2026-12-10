@@ -246,3 +246,11 @@ def test_connections_bank_reports_slot_in_path(conn):
     conn.cmd_CFS_FILAMENT_STATUS(DummyCmd({}))
     assert conn.get_status()["path_spool"] == 0
     assert conn.get_status()["mask"] == 0x02
+
+
+def test_runout_status_sends_bank_byte(conn):
+    # Night capture 00:32:02: `f70103ff0852` (no bank byte) got 0x01
+    # PARAMS_ERR. With bank 00 the box answers the presence mask (0F).
+    conn._serial = FakeSerial(conn, [["f7010400080fdd"]])
+    conn.cmd_CFS_RUNOUT_STATUS(DummyCmd({}))
+    assert conn._serial.writes == [_bytes("f70104ff0800db")]

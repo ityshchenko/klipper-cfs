@@ -1112,7 +1112,9 @@ class CfsConnection:
     def cmd_CFS_RUNOUT_STATUS(self, gcmd):
         self._require_connected(gcmd)
         addr = self._gcmd_addr(gcmd)
-        result = self._query_frame(addr, 0x08, b"", wait=True)
+        # fn 08 needs a bank byte; with no data the box answers 0x01 PARAMS_ERR
+        # (capture 2026-12-10 00:32:02). Bank 00 = material presence.
+        result = self._query_frame(addr, self.filament_sensor_fn, b"\x00", wait=True)
         pdata = result["parsed"]["data"]
         status = {
             "raw": _to_hex(result["rx"]),

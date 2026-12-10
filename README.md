@@ -155,8 +155,14 @@ Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
 ```sh
 uv sync --extra dev
 .venv/bin/python -m pytest -q --override-ini="pythonpath=."
-pre-commit run --all-files     # ruff, vermin (Python 3.8)
+pre-commit install                      # once per clone
+git config diff.generated.binary true   # once per clone: hide uv.lock and dumps/ in git diff
+pre-commit run --all-files     # ruff, vermin (Python 3.8), gitleaks, Klipper config check
 ```
+
+`uv.lock` and the captures in `dumps/` are marked as generated in `.gitattributes`. GitHub
+collapses them in diffs ("Load diff" expands them). Locally, with the setting above, git shows
+only "Binary files ... differ"; `git diff --text` shows them in full.
 
 Tests replay captured frames through a mock serial port. `tests/macro_runner.py` renders the
 `.cfg` macros with Jinja2, as Klipper does, and checks the frames they send against the captures.

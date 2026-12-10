@@ -46,6 +46,7 @@ Tests (the `--override-ini` flag is required: `pyproject.toml` points `pythonpat
   - the Klipper config check.
 
   Install the hook once per clone with `pre-commit install` (`pre-commit` and `gitleaks` come from the nix profile), and run everything with `pre-commit run --all-files`.
+- `.gitattributes` marks `uv.lock` and `dumps/` (except the READMEs) as generated: collapsed on GitHub, and hidden in local `git diff`/`show` once `git config diff.generated.binary true` is set (once per clone). To read a dump diff, add `--text`; reading the files directly is unaffected.
 - Checks that CI also runs:
 
   ```bash

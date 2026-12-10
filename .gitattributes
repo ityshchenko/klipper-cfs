@@ -1,12 +1,18 @@
 # Generated files: collapsed in GitHub diffs and left out of language stats.
+#
+# Locally, `diff=generated` hides them from git diff/show/log -p once the driver is
+# enabled (one time per clone; worktrees share it):
+#   git config diff.generated.binary true
+# Git then prints only "Binary files ... differ". To expand: `git diff --text`
+# (or `git -c diff.generated.binary=false diff`). Without the config nothing changes.
 
 # Written by `uv lock`. Do not edit by hand.
-uv.lock linguist-generated=true
+uv.lock linguist-generated=true diff=generated
 
 # Printer captures (dumps/): proxy logs and records from tools/cfs_serial_proxy.py,
 # frames from tools/decode_capture.py, klippy.log windows, OrcaSlicer G-code.
 # The README of each capture is written by hand and stays a normal file.
-dumps/** linguist-generated=true
-dumps/**/README.md -linguist-generated
+dumps/** linguist-generated=true diff=generated
+dumps/**/README.md -linguist-generated !diff
 # Binary records (<dBH header + bytes); no text diff.
 dumps/**/*.bin binary

@@ -474,6 +474,17 @@ class CfsConnection:
         self.handshake_hex = config.get("handshake_hex", default="")
         self.handshake_expect_hex = config.get("handshake_expect_hex", default="")
         self.auto_connect = config.getboolean("auto_connect", default=True)
+        # After a power loss the box forgets its address and answers only the A1
+        # broadcast (feed capture 2026-12-10 02:19:53). With auto_address the
+        # heartbeat then assigns default_addr again with A0, as the stock host does.
+        self.auto_address = config.getboolean("auto_address", default=True)
+        # A1 was answered 535 ms after the request (02:19:53.871 -> 54.406).
+        self.address_timeout = config.getfloat(
+            "address_timeout", default=1.0, above=0.0
+        )
+        self._box_uid = None
+        self._readdress_count = 0
+        self._last_readdress = None
         self.default_addr = config.getint(
             "default_addr", default=0x01, minval=0x01, maxval=0xFF
         )
@@ -712,6 +723,9 @@ class CfsConnection:
             "CFS_DEBUG_DUMP", self.cmd_CFS_DEBUG_DUMP, desc=self.cmd_CFS_DEBUG_DUMP_help
         )
         self.gcode.register_command(
+            "CFS_ADDRESS", self.cmd_CFS_ADDRESS, desc=self.cmd_CFS_ADDRESS_help
+        )
+        self.gcode.register_command(
             "CFS_DUMP_MARK", self.cmd_CFS_DUMP_MARK, desc=self.cmd_CFS_DUMP_MARK_help
         )
 
@@ -812,16 +826,25 @@ class CfsConnection:
             )
 
     def _acquire_bus(self):
-        # Gcode commands are serialised by Klipper; only the heartbeat can
-        # overlap a command, and it never waits longer than heartbeat_timeout.
-        deadline = self.reactor.monotonic() + self.heartbeat_timeout + 1.0
-        while self._bus_busy and self.reactor.monotonic() < deadline:
-            self.reactor.pause(self.reactor.monotonic() + self.rx_poll_interval)
+        self._wait_bus_free()
         # The wait yields to the reactor, so the heartbeat may have closed the
         # port meanwhile (seen live 2026-12-10 02:18:31 with a silent box).
         if self._serial is None or not self._connected:
             raise self.printer.command_error("cfs is not connected")
         self._bus_busy = True
+
+    def _wait_bus_free(self):
+        # Gcode commands are serialised by Klipper; only the heartbeat can
+        # overlap a command. Its longest hold is a missed probe followed by a
+        # re-address (A1 and A0 waits).
+        deadline = (
+            self.reactor.monotonic()
+            + self.heartbeat_timeout
+            + 2 * self.address_timeout
+            + 1.0
+        )
+        while self._bus_busy and self.reactor.monotonic() < deadline:
+            self.reactor.pause(self.reactor.monotonic() + self.rx_poll_interval)
 
     def _require_connected(self, gcmd):
         if not self._connected or self._serial is None:
@@ -935,10 +958,89 @@ class CfsConnection:
             )
             self._serial.flush()
             deadline = self.reactor.monotonic() + self.heartbeat_timeout
-            rx, _ = self._wait_for_reply(
+            rx, parsed = self._wait_for_reply(
                 deadline, self.default_addr, self.online_check_fn
             )
+            if parsed is not None:
+                self._learn_uid(parsed["data"])
             return rx is not None
+        finally:
+            self._bus_busy = False
+
+    def _learn_uid(self, data):
+        # A1, A0 and A2 replies carry 01 00 + the 12-byte box UID (captures
+        # 2026-12-08/10). The meaning of 01 00 is unknown.
+        if len(data) == 14:
+            self._box_uid = bytes(data[2:14])
+            return self._box_uid
+        return None
+
+    def _try_readdress(self):
+        # A failure here must still count as a heartbeat miss, so a broken
+        # port is reopened as before.
+        try:
+            return self._readdress() is not None
+        except Exception as e:
+            logging.warning("cfs: re-address failed: %s", e)
+            return False
+
+    def _readdress(self, addr=None):
+        """Give an unaddressed box its address back. Returns the UID or None.
+
+        A1 broadcast to FE (data FE FE). An addressed box does not answer it
+        (Cube capture 2026-12-08: 2388 broadcasts, no reply); a box that lost
+        its address after a power loss answers from FE with its UID. Then A0 to
+        FE with <addr> + UID, answered from <addr> (feed capture 2026-12-10
+        02:19:53-02:20:19). Returns None when no box answers (None as well when
+        a command holds the bus).
+        """
+        if addr is None:
+            addr = self.default_addr
+        if self._bus_busy:
+            return None
+        self._bus_busy = True
+        try:
+            self._clear_rx_queue()
+            self._serial.write(self._build_frame(0xFE, 0x00, 0xA1, b"\xfe\xfe"))
+            self._serial.flush()
+            deadline = self.reactor.monotonic() + self.address_timeout
+            rx, parsed = self._wait_for_reply(deadline, 0xFE, 0xA1)
+            if parsed is None:
+                return None
+            data = parsed["data"]
+            if len(data) != 14:
+                logging.warning(
+                    "cfs: A1 reply with %d data bytes, expected 14: %s",
+                    len(data),
+                    _to_hex(rx),
+                )
+                return None
+            uid = bytes(data[2:14])
+            self._clear_rx_queue()
+            self._serial.write(self._build_frame(0xFE, 0x00, 0xA0, bytes([addr]) + uid))
+            self._serial.flush()
+            deadline = self.reactor.monotonic() + self.address_timeout
+            rx, parsed = self._wait_for_reply(deadline, addr, 0xA0)
+            if parsed is None:
+                logging.warning(
+                    "cfs: box %s answered A1 but not A0 for address %02X",
+                    _to_hex(uid),
+                    addr,
+                )
+                return None
+            self._box_uid = uid
+            self._readdress_count += 1
+            self._last_readdress = self.reactor.monotonic()
+            msg = (
+                "box was unaddressed (power loss?), assigned address %02X to UID %s"
+                % (
+                    addr,
+                    _to_hex(uid),
+                )
+            )
+            logging.info("cfs: %s", msg)
+            self.debug_dump.note(msg)
+            return uid
         finally:
             self._bus_busy = False
 
@@ -961,6 +1063,10 @@ class CfsConnection:
                 self._heartbeat_misses = 0
                 return eventtime + self.heartbeat_interval
             alive = self._probe()
+            if alive is False and self.auto_address and self._try_readdress():
+                # The box had lost its address; it answers at default_addr now.
+                self._heartbeat_misses = 0
+                return eventtime + self.heartbeat_interval
             if alive is None:
                 pass  # a command holds the bus; check again next tick
             elif alive:
@@ -1117,6 +1223,13 @@ class CfsConnection:
             "path_spool": _path_spool(self._path_mask),
             "debug_dump": self.debug_dump.enabled,
             "debug_dump_file": self.debug_dump.file_path or "",
+            "box_uid": _to_hex(self._box_uid) if self._box_uid else "",
+            "readdress_count": self._readdress_count,
+            "last_readdress_age": (
+                round(self.reactor.monotonic() - self._last_readdress, 1)
+                if self._last_readdress is not None
+                else None
+            ),
         }
         for index in range(4):
             key = "spool%d_detected" % (index + 1)
@@ -1145,8 +1258,37 @@ class CfsConnection:
                 status_name(self._last_status) if self._last_status is not None else ""
             ),
             "buffer_state": self._buffer_state,
+            "box_uid": _to_hex(self._box_uid) if self._box_uid else "",
+            "readdress_count": self._readdress_count,
         }
         gcmd.respond_info("cfs: %s" % (status,))
+
+    cmd_CFS_ADDRESS_help = (
+        "Find a box that lost its address (A1 broadcast) and assign ADDR "
+        "(default default_addr) with A0. Sends nothing else."
+    )
+
+    def cmd_CFS_ADDRESS(self, gcmd):
+        if self._serial is None:
+            raise gcmd.error("cfs port is not open")
+        addr = self._gcmd_addr(gcmd)
+        # Works while the link is marked down: that is when it is needed.
+        self._wait_bus_free()
+        if self._bus_busy:
+            raise gcmd.error("cfs bus busy, try again")
+        if self._serial is None:
+            raise gcmd.error("cfs port is not open")
+        uid = self._readdress(addr)
+        if uid is None:
+            gcmd.respond_info(
+                "cfs_address: no unaddressed box answered A1 (an addressed box does not)"
+            )
+            return
+        self._heartbeat_misses = 0
+        self._connected = True
+        gcmd.respond_info(
+            "cfs_address: assigned address %02X to UID %s" % (addr, _to_hex(uid))
+        )
 
     cmd_CFS_DEBUG_DUMP_help = (
         "Show the RS485 debug dump state; ENABLE=1|0 turns it on or off until restart."
@@ -1495,6 +1637,7 @@ class CfsConnection:
         result = self._query_frame(
             addr, self.online_check_fn, b"", wait=True, status=self.online_check_status
         )
+        self._learn_uid(result["parsed"]["data"])
         gcmd.respond_info(
             "cfs_online tx=%s rx=%s status=%s uid=%s"
             % (

@@ -142,10 +142,11 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 | `CFS_RESET_ERROR` | Clears the driver error latch |
 | `CFS_CONNECT`, `CFS_DISCONNECT`, `CFS_QUERY FN= DATA_HEX=`, `CFS_SEND_HEX` | Low-level, for exploring the protocol |
 | `CFS_DEBUG_DUMP [ENABLE=0/1]`, `CFS_DUMP_MARK TEXT=` | RS485 debug dump: state, on/off at runtime, markers |
+| `CFS_ADDRESS [ADDR=]` | Give a box that lost its address (after a power loss) its address again: A1 broadcast, then A0. The heartbeat does this by itself (`auto_address`) |
 
 `printer.creality_cfs` exposes `connected`, `error_state`, `buffer_state`, `feed_active`,
 `last_feed_reason`, `last_feed_length` (unvalidated unit), `spool1_detected`..`spool4_detected`,
-`debug_dump` and `debug_dump_file`.
+`debug_dump`, `debug_dump_file`, `box_uid`, `readdress_count` and `last_readdress_age`.
 
 ## Macros (`config/cfs_macros.cfg`)
 
@@ -167,8 +168,9 @@ Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
 ## Known issues
 
 - **The box loses its bus address after a CFS power loss.** It then answers only the A1 broadcast.
-  The stock A0 frame (`f7fe1000a0015c5130031491b0154c303933c1` for this box's UID) assigns address 01
-  again. The driver does not do this yet: send it with `CFS_SEND_HEX`.
+  The driver handles this: a missed heartbeat triggers an A1 broadcast, and when the box answers
+  with its UID the driver assigns address 01 again with A0, like the stock host
+  (`auto_address: True`; by hand: `CFS_ADDRESS`).
 - **EXTRUDE_ERR8 (`0x0C`) on a load** when the filament reaches the toolhead late (once in 7 loads,
   on a cut tip). Stock waits for the sensor and goes on; the driver stops with an error. Run
   `RESET_CFS_ERROR` and check the sensor. Analysis and fix plan: `docs/extrude-err8.md`.

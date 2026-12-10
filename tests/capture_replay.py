@@ -87,3 +87,17 @@ SLOT1_REWIND = [
 ]
 # Cube capture 21:34:47.320: PRINT mode for slot 4 after the load.
 SLOT4_PRINT_MODE = [("f70105ff0408003f", "f701030004a1")]
+# Feed capture 2026-12-10 02:19:53-02:20:20: after a CFS power reset the box
+# no longer answers A2 at 01. It answers the A1 broadcast from FE with its UID
+# (535 ms later), takes address 01 from the stock A0 frame, then answers A2.
+BOX_UID = "5c5130031491b0154c303933"
+A2_MISS = [("f7010300a2da", None)]
+A2_OK = [("f7010300a2da", "f7011100a201005c5130031491b0154c303933fd")]
+A1_UNANSWERED = [("f7fe0500a1fefef8", None)]
+READDRESS = [
+    ("f7fe0500a1fefef8", "f7fe1100a101005c5130031491b0154c30393325"),
+    (
+        "f7fe1000a0015c5130031491b0154c303933c1",
+        "f7011100a001005c5130031491b0154c30393390",
+    ),
+]

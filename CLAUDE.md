@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 extras/creality_cfs.py     driver: RS485 frames, reader thread, heartbeat, CFS_* gcode commands, run_feed()
 extras/cfs_positions.py    [cfs_positions]: taught PRECUT/CUT/PRECHUTE/CHUTE, CFS_SAVE_POS
 config/                    Klipper configs copied to the printer
-  creality_cfs.cfg           [creality_cfs] options (decimal codes)
+  creality_cfs.cfg           [creality_cfs] options (decimal codes); debug_dump on
   cfs_macros.cfg             tool change, cut, purge, feed-to-sensor, rewind, state (CFS_STATE)
   cfs_active.cfg             the include printer.cfg uses instead of box.cfg
   start_print.cfg, test_extrusion.cfg
@@ -100,7 +100,7 @@ Deploying to the printer (K1 Max, `root@drukarka.localdomain`; password is not s
 - Quick capture with no restart: `CFS_DEBUG_DUMP ENABLE=1`, `CFS_DUMP_MARK TEXT="step"` before each step, then copy the `logs/cfs_dump_*` files. Use the proxy below when the driver's own serial layer is under test.
 - Capture while testing: stop Klipper, start `tools/cfs_serial_proxy.py run` from `/usr/data/cfs-capture/` (persistent; `/tmp` is tmpfs), set `serial: /tmp/cfs_virt` in the printer's `creality_cfs.cfg`, start Klipper, and put a `mark` before each step. When done, copy the files into `dumps/<folder>/`, check the md5, then delete them from the printer. README.md, "Capturing RS485 traffic", has the commands.
 - Slot 1 on the test box is out of service (hardware fault or clog; it still reports filament present). Do not address it: no `T0`, no `CFS_CHANGE_SPOOL SPOOL=1`, no `CFS_UNLOAD_ALL` without an active spool, no `MASK=15` pre-loading.
-- After a CFS power loss the box answers only the A1 broadcast (it has lost its address). Send the stock A0 frame `f7fe1000a0015c5130031491b0154c303933c1` with `CFS_SEND_HEX` to give it address 01 again. The driver does not do this yet.
+- After a CFS power loss the box answers only the A1 broadcast (it has lost its address). The heartbeat notices the missed A2, broadcasts A1 and assigns the address again with A0 (`auto_address`, `_readdress`); `CFS_ADDRESS` does the same by hand. `readdress_count` and `box_uid` are in `printer.creality_cfs`.
 
 ## Architecture
 
@@ -148,5 +148,6 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 - `08` needs a bank byte: `08 00` material presence, `08 01` connections. With no data it replies PARAMS_ERR.
 - `0x04` is box mode (`00 01` IDLE, `<mask> 00` PRINT), `0x05` is buffer state, `0x0F` is tighten, `0x0D` is pre-loading. The old readings (`0x03`, `0x0F` buffer, `0x40`) were wrong. See `docs/comparison-k1c-cfs-klipper.md`.
 - `A0`-`A3` requests use status `00`, not `FF`.
+- Addressing: A1 to `FE` with data `fe fe` is answered only by an unaddressed box, from `FE`, with `01 00` + 12-byte UID. A0 to `FE` with `<addr>` + UID assigns the address; the reply comes from `<addr>`, up to 3 copies. A2 replies carry the same `01 00` + UID.
 - Klipper's `getint` rejects hex literals in `.cfg` files. Write option values in decimal.
 - Typing `G28 XY` (no space) homes all axes, including Z, because Klipper reads `XY` as one parameter. Use `HOME_XY` (`G28 X Y`).

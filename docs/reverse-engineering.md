@@ -213,5 +213,13 @@ Evidence: `dumps/capture-2026-12-10-feed-spools-2-4/` and `dumps/capture-2026-12
 - [log] Rewind op 1 replies after 17.3 to 24.9 s. The box ends it without a host stop.
 - [log] After a CFS power reset the box no longer answers at address 01. It answers the A1
   broadcast, and the stock A0 frame gives it address 01 again.
+- [log] Addressing frames:
+  - A1 `f7fe0500a1fefef8` (to `FE`, data `fe fe`). The stock host sends it about every 4 s; an
+    addressed box never answers it (2388 sent, 0 replies, 2026-12-08). An unaddressed box answers
+    from `FE` after 0.535 s: `f7fe1100a1` + `01 00` + UID `5c5130031491b0154c303933`.
+  - A0 `f7fe1000a0` + `<addr>` + UID assigns the address. The reply comes from `<addr>`, three copies
+    within 2 ms.
+  - A2 and A3 replies carry the same `01 00` + UID. [inf] The meaning of `01 00` is unknown.
+  - The driver re-addresses on a missed heartbeat (`auto_address`, `CFS_ADDRESS`).
 - [log] `0x0A` replies carry status `0x13` after a failed rewind until the power reset
   (`1b1b0000` before the failure, `1b18 0004` after it). Field meanings still unknown.

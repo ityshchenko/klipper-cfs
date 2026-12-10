@@ -57,8 +57,10 @@ used in a macro that moves filament or the head.
   - `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` at 230400 baud;
   - it can drop with `EIO` (the proxy dies), and comes back after a reboot.
 - **Box address:** after a CFS power loss the box answers only the A1 broadcast `f7fe0500a1fefef8`.
-  Send the stock A0 frame `f7fe1000a0015c5130031491b0154c303933c1` (this box's UID) with
-  `CFS_SEND_HEX` to give it address 01 again.
+  The driver re-addresses it on the next missed heartbeat (A1, then A0 with the UID from the reply;
+  `auto_address`). Check `printer.creality_cfs.readdress_count` and the `cfs: box was unaddressed`
+  line in `klippy.log`. By hand: `CFS_ADDRESS`. With an older driver: send the stock A0 frame
+  `f7fe1000a0015c5130031491b0154c303933c1` (this box's UID) with `CFS_SEND_HEX`.
 
 ## Where things are on the printer
 

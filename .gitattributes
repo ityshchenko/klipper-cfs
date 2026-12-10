@@ -1,0 +1,12 @@
+# Generated files: collapsed in GitHub diffs and left out of language stats.
+
+# Written by `uv lock`. Do not edit by hand.
+uv.lock linguist-generated=true
+
+# Printer captures (dumps/): proxy logs and records from tools/cfs_serial_proxy.py,
+# frames from tools/decode_capture.py, klippy.log windows, OrcaSlicer G-code.
+# The README of each capture is written by hand and stays a normal file.
+dumps/** linguist-generated=true
+dumps/**/README.md -linguist-generated
+# Binary records (<dBH header + bytes); no text diff.
+dumps/**/*.bin binary

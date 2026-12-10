@@ -22,8 +22,8 @@ jobs:
     name: Lint (pre-commit - ruff format, vermin 3.8, config check)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: pre-commit
         # gitleaks and ruff-check have their own jobs.
         env:
@@ -34,8 +34,8 @@ jobs:
     name: Ruff lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       # Lint only, no formatting. Findings show as annotations on the PR diff.
       - name: tox -e lint
         run: uvx --with tox-uv tox -e lint -- --output-format=github .
@@ -49,13 +49,13 @@ jobs:
         # tox.ini env_list: 3.8 (the printer; end of life) and the supported CPythons.
         env: [py38, py311, py312, py313, py314, py315]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: tox -e ${{ matrix.env }}
         run: uvx --with tox-uv tox -e "${{ matrix.env }}" --skip-missing-interpreters=false
       - name: Upload reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-${{ matrix.env }}
           path: reports/
@@ -66,15 +66,15 @@ jobs:
     name: Target board (K1 Max, Python 3.8, printer packages)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       # check_target.py, check_klipper_cfg.py, then the tests with pyserial 3.4,
       # Jinja2 2.11.3 and MarkupSafe 1.1.1 (tox.ini [testenv:target]).
       - name: tox -e target
         run: uvx --with tox-uv tox -e target --skip-missing-interpreters=false
       - name: Upload reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-target
           path: reports/
@@ -87,9 +87,9 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: reports-*
           path: reports
@@ -112,7 +112,7 @@ jobs:
           print(open("reports/coverage.md").read())
           PY
       - name: Upload combined report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: |
@@ -122,7 +122,7 @@ jobs:
       # The PR comment and the check run are posted by test-report.yml (workflow_run):
       # pull requests from forks and Dependabot get a read-only token here.
       - name: Upload event file
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: event-file
           path: ${{ github.event_path }}
@@ -131,8 +131,8 @@ jobs:
     name: Klipper config syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: check_klipper_cfg (Jinja2 as on the printer)
         run: >
           uv run --no-project --python "$TARGET_PYTHON"
@@ -143,10 +143,10 @@ jobs:
     name: Committed secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml

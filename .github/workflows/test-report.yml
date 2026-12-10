@@ -23,7 +23,7 @@ jobs:
       contents: read
     steps:
       - name: Download reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
@@ -55,7 +55,7 @@ jobs:
 
       - name: Coverage comment
         if: ${{ steps.pr.outputs.number != '' && hashFiles('artifacts/coverage-report/coverage.md') != '' }}
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@v3
         with:
           header: coverage
           number: ${{ steps.pr.outputs.number }}

@@ -11,7 +11,12 @@ Every function an agent implements against the hardware (a driver command, a pro
 macro step that sends frames) needs a validation stage before it can be called done:
 
 1. **Get a dump:**
-   - **Preferred:** a capture through the proxy (below), with a `mark` before each step.
+   - **Preferred:** a capture through the proxy (below), with a `mark` before each step. The proxy
+     sees the wire independently of the driver, so it is the reference for new driver behaviour.
+   - **Also accepted:** the driver's own `debug_dump` (`CFS_DEBUG_DUMP ENABLE=1`, `CFS_DUMP_MARK
+     TEXT=`; same format, files `logs/cfs_dump_<date>_<HH>.txt[.gz]`). It needs no Klipper restart.
+     It was validated byte for byte against the proxy (`dumps/capture-2026-12-10-debug-dump-validation/`).
+     It cannot catch a bug in the driver's own serial layer.
    - **Otherwise:** a dump from a gcode command that already exists (`CFS_QUERY FN= DATA_HEX=`,
      `CFS_FILAMENT_STATUS`, `CFS_STATUS`, the lines it writes to `klippy.log`).
 2. Store it in `dumps/<date>-<topic>/` with a README. Label each fact `[log]` or `[inf]`.

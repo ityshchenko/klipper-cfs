@@ -18,7 +18,7 @@ tests/                     pytest; serial is stubbed; frames replayed from dumps
   test_structures.py         Dummy Klipper objects (DummyConfig, DummyPrinter, DummyCmd, ...)
 tools/
   cfs_serial_proxy.py        capture proxy, runs on the printer (stdlib, 3.8)
-  decode_capture.py          capture .txt -> frames_decoded.txt
+  decode_capture.py          capture or debug_dump .txt/.txt.gz (several in order) -> frames_decoded.txt
   add_cfs_markers.py         adds M118 markers to a G-code file
   check_klipper_cfg.py       static Klipper config check (CI)
   check_target.py            target-board check (CI); target/k1max-klippy-env.txt = printer packages
@@ -97,6 +97,7 @@ Deploying to the printer (K1 Max, `root@drukarka.localdomain`; password is not s
 - Read-only checks first: `CFS_STATUS`, `CFS_ONLINE_CHECK`, `CFS_FILAMENT_STATUS`. Do not send feed, rewind, heater or motion commands without the user at the printer.
 - SSH: dropbear on the printer. Key auth and host key checks are unreliable, so use the factory root password through `sshpass -e` (installed in the nix profile; set `SSHPASS` only for each command, never write it to a file) and `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`. Dropbear sometimes refuses one login; retry.
 - Gcode from the host goes through Moonraker: `POST http://drukarka.localdomain:7125/printer/gcode/script` and `GET /printer/objects/query?creality_cfs`. A macro error comes back as a generic HTTP error, so read the message in `klippy.log`.
+- Quick capture with no restart: `CFS_DEBUG_DUMP ENABLE=1`, `CFS_DUMP_MARK TEXT="step"` before each step, then copy the `logs/cfs_dump_*` files. Use the proxy below when the driver's own serial layer is under test.
 - Capture while testing: stop Klipper, start `tools/cfs_serial_proxy.py run` from `/usr/data/cfs-capture/` (persistent; `/tmp` is tmpfs), set `serial: /tmp/cfs_virt` in the printer's `creality_cfs.cfg`, start Klipper, and put a `mark` before each step. When done, copy the files into `dumps/<folder>/`, check the md5, then delete them from the printer. README.md, "Capturing RS485 traffic", has the commands.
 - Slot 1 on the test box is out of service (hardware fault or clog; it still reports filament present). Do not address it: no `T0`, no `CFS_CHANGE_SPOOL SPOOL=1`, no `CFS_UNLOAD_ALL` without an active spool, no `MASK=15` pre-loading.
 - After a CFS power loss the box answers only the A1 broadcast (it has lost its address). Send the stock A0 frame `f7fe1000a0015c5130031491b0154c303933c1` with `CFS_SEND_HEX` to give it address 01 again. The driver does not do this yet.
@@ -115,6 +116,7 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
    - A heartbeat reactor timer sends `A2` every 4 s and reconnects after 3 missed replies. It does not probe while a feed runs (`_feed_active`) or while another command holds the bus: the box does not answer A2 while the host polls a feed, and closing the port mid-feed once left the box feeding with no stop.
    - `CFS_FEED SENSOR=<filament_switch_sensor name>` stops the feed as soon as that sensor detects filament (checked every 0.05 s), sending only `10 <mask> 06 00`, as stock does.
    - Error state is latched in `error_state` until `CFS_RESET_ERROR`.
+   - `debug_dump` (`CfsDumpWriter`, `_DumpSerial`): the port is always wrapped, and while the dump is on every write and read goes to `<logs>/cfs_dump_<date>_<HH>.txt` in the proxy format. It can be switched at runtime with `CFS_DEBUG_DUMP ENABLE=0|1`, and `CFS_DUMP_MARK TEXT=` adds marks. A writer thread does the file work, so the reactor never waits on the disk. There are `debug_dump_chunks_per_day` windows (default 4); finished ones are gzipped and deleted after `debug_dump_keep_days` (default 2). An `OSError` turns the dump off with one warning.
 
 2. **Macros, `config/cfs_macros.cfg`** (Klipper `gcode_macro` / `delayed_gcode` / `gcode_button`). Motion, cutting and tool-change logic lives here, not in the driver:
    - `CFS_STATE` holds the active slot, cut flags and probe state as gcode variables.

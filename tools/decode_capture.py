@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decode a cfs_serial_proxy.py capture (.txt) into frames.
+"""Decode a cfs_serial_proxy.py capture or a debug_dump file (.txt or .txt.gz) into frames.
 
 Each direction is a byte stream: chunks are joined and cut into frames with
 the same rules as split_frames() in extras/creality_cfs.py (resync on F7,
@@ -15,11 +15,16 @@ dir '<' = Klipper -> CFS, '>' = CFS -> Klipper. `float=` is added for
 With --marks, MARK lines are kept as `HH:MM:SS.mmm MARK <text>`.
 Bytes that are not part of a valid frame are reported as `junk <hex>`.
 
+Several files are read in the given order as one stream, so a span of
+debug_dump chunks decodes in one run (the chunk names sort by time).
+
 Usage:
     python3 decode_capture.py capture.txt > frames_decoded.txt
     python3 decode_capture.py --marks capture.txt
+    python3 decode_capture.py --marks cfs_dump_2026-12-10_00.txt.gz cfs_dump_2026-12-10_06.txt
 """
 
+import gzip
 import struct
 import sys
 
@@ -132,19 +137,25 @@ def main(argv=None):
     marks = "--marks" in argv
     if marks:
         argv.remove("--marks")
-    if len(argv) != 1:
+    if not argv:
         sys.stderr.write(__doc__)
         return 2
-    path = argv[0]
-    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    names = ", ".join(p.replace("\\", "/").rsplit("/", 1)[-1] for p in argv)
     print(
         "# Decoded frames from %s. Columns: local-time dir addr status fn "
-        "data crc raw" % name
+        "data crc raw" % names
     )
-    with open(path) as f:
-        for out in decode_lines(f, marks):
-            print(out)
+    for out in decode_lines(read_lines(argv), marks):
+        print(out)
     return 0
+
+
+def read_lines(paths):
+    """Lines of each file in order; .gz files are read compressed."""
+    for path in paths:
+        opener = gzip.open if path.endswith(".gz") else open
+        with opener(path, "rt") as f:
+            yield from f
 
 
 if __name__ == "__main__":

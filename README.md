@@ -82,6 +82,32 @@ python3 tools/decode_capture.py --marks cap_NAME.txt > frames_decoded.txt
 
 Captures and their findings are in `dumps/`, one folder per session (see `dumps/README.md`).
 
+### Debug dump (no proxy)
+
+The driver can write the same log itself. Nothing changes in the wiring or in `serial:`, and it
+can be switched from the console or a macro:
+
+```
+CFS_DEBUG_DUMP ENABLE=1           # on until the next restart (debug_dump: True turns it on at boot)
+CFS_DUMP_MARK TEXT="before T2"    # a MARK line, like `cfs_serial_proxy.py mark`
+CFS_DEBUG_DUMP                    # state and the current file
+CFS_DEBUG_DUMP ENABLE=0
+```
+
+Files go next to `klippy.log` (`/usr/data/printer_data/logs/cfs_dump_<YYYY-MM-DD>_<HH>.txt` on a
+K1), so Fluidd and Mainsail list them for download. The day is split into
+`debug_dump_chunks_per_day` windows (default 4: 00, 06, 12, 18). Finished windows are gzipped,
+and `.gz` files older than `debug_dump_keep_days` (default 2) are deleted. A disk error turns the
+dump off with a warning in `klippy.log`; it never stops the driver. Decode one or more chunks
+(`.gz` included) in time order:
+
+```sh
+python3 tools/decode_capture.py --marks cfs_dump_2026-12-10_06.txt.gz cfs_dump_2026-12-10_12.txt
+```
+
+Use the dump for issue reports and for everyday debugging. Use the proxy when you need to see the
+bytes on the wire independently of the driver, for example to validate the driver itself.
+
 ## Settings (`[creality_cfs]`)
 
 Klipper's `getint` does not accept hex, so all codes are written in decimal.
@@ -115,9 +141,11 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 | `CFS_SET_PRE_LOADING MASK= ACTION=`, `CFS_TIGHTEN ENABLE=`, `CFS_CONN_MOTOR ACTION=` | Box functions |
 | `CFS_RESET_ERROR` | Clears the driver error latch |
 | `CFS_CONNECT`, `CFS_DISCONNECT`, `CFS_QUERY FN= DATA_HEX=`, `CFS_SEND_HEX` | Low-level, for exploring the protocol |
+| `CFS_DEBUG_DUMP [ENABLE=0/1]`, `CFS_DUMP_MARK TEXT=` | RS485 debug dump: state, on/off at runtime, markers |
 
 `printer.creality_cfs` exposes `connected`, `error_state`, `buffer_state`, `feed_active`,
-`last_feed_reason`, `last_feed_length` (unvalidated unit) and `spool1_detected`..`spool4_detected`.
+`last_feed_reason`, `last_feed_length` (unvalidated unit), `spool1_detected`..`spool4_detected`,
+`debug_dump` and `debug_dump_file`.
 
 ## Macros (`config/cfs_macros.cfg`)
 

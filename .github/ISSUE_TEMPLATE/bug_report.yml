@@ -65,10 +65,11 @@ body:
     attributes:
       label: CFS tty dump (highly appreciated)
       description: |
-        A capture of the RS485 traffic made with `tools/cfs_serial_proxy.py` while you reproduce the problem,
-        ideally with a `mark` before each step. See "Capturing RS485 traffic (proxy)" in the README.
-        Attach the `cap_<name>.txt` (and `.bin`) files, or `frames_decoded.txt` from `tools/decode_capture.py`.
-      placeholder: Drop cap_NAME.txt / cap_NAME.bin / frames_decoded.txt here.
+        The RS485 traffic while you reproduce the problem. Easiest: `CFS_DEBUG_DUMP ENABLE=1` (or
+        `debug_dump: True` in `[creality_cfs]`), `CFS_DUMP_MARK TEXT="..."` before each step, then attach the
+        `cfs_dump_<date>_<HH>.txt` / `.txt.gz` files from the logs folder (next to klippy.log) that cover the problem.
+        A capture made with `tools/cfs_serial_proxy.py` works too. See "Capturing RS485 traffic" in the README.
+      placeholder: Drop cfs_dump_*.txt(.gz), or cap_NAME.txt / frames_decoded.txt here.
     validations:
       required: false
 

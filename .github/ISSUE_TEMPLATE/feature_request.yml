@@ -23,7 +23,8 @@ body:
     attributes:
       label: Evidence (highly appreciated)
       description: |
-        A CFS tty dump of the stock firmware doing it (`tools/cfs_serial_proxy.py`, see the README),
+        A CFS tty dump of the stock firmware doing it (`tools/cfs_serial_proxy.py`, see the README; with this
+        driver, the `debug_dump` files),
         `klippy.log`, or the G-code that uses it. New box functions are only added with a capture to test against.
     validations:
       required: false

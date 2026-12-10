@@ -5,16 +5,21 @@ It does not invoke nozzle-cleaning, movement, or heater actions.
 """
 
 import binascii
+import gzip
 import logging
+import os
+import re
+import shutil
 import struct
 import threading
+import time
 
 import serial
 
 try:
-    from queue import Empty, Queue
+    from queue import Empty, Full, Queue
 except ImportError:
-    from Queue import Empty, Queue
+    from Queue import Empty, Full, Queue
 
 
 def _to_hex(data):
@@ -197,6 +202,235 @@ def run_feed(
         stop(reason)
 
 
+def dump_stamp(ts):
+    """Local time as in klippy.log: "2026-12-10 06:00:03,909"."""
+    seconds, ms = divmod(int(round(ts * 1000)), 1000)
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds)) + ",%03d" % ms
+
+
+DUMP_TO_CFS = "<"  # host -> CFS, as in tools/cfs_serial_proxy.py
+DUMP_FROM_CFS = ">"  # CFS -> host
+
+
+class CfsDumpWriter:
+    """RS485 traffic log in the format of tools/cfs_serial_proxy.py (.txt).
+
+    Lines: "<local time,ms> <epoch> <dir> <hex>", "<local time,ms> <epoch> MARK <text>"
+    and "# ..." notes, so tools/decode_capture.py reads the files as they are.
+
+    The day is split into chunks_per_day windows aligned to local midnight
+    (4: 00, 06, 12, 18). Each window is one file, <prefix>_<YYYY-MM-DD>_<HH>.txt.
+    Finished windows are gzipped; .gz files older than keep_days are deleted
+    (0 keeps them). Callers only queue entries; a writer thread does the file
+    work, so the reactor and the serial reader never wait for the disk. An
+    OSError turns the dump off with one warning; it never reaches the driver.
+    """
+
+    QUEUE_MAX = 20000
+    _STOP = object()
+
+    def __init__(
+        self, prefix, chunks_per_day=4, keep_days=2.0, clock=time.time, threaded=True
+    ):
+        if chunks_per_day < 1 or 24 % chunks_per_day:
+            raise ValueError("chunks_per_day must divide 24")
+        self.prefix = os.path.abspath(os.path.expanduser(prefix))
+        self.chunks_per_day = chunks_per_day
+        self.window_hours = 24 // chunks_per_day
+        self.keep_days = keep_days
+        self.clock = clock
+        self.threaded = threaded
+        self.enabled = False
+        self.file_path = None
+        self.last_error = None
+        self._fh = None
+        self._window = None
+        self._queue = Queue(maxsize=self.QUEUE_MAX)
+        self._dropped = 0
+        self._lock = threading.Lock()
+        self._thread = None
+        base = re.escape(os.path.basename(self.prefix))
+        self._name_re = re.compile(
+            r"^%s_\d{4}-\d\d-\d\d_\d\d\.txt(\.gz)?(\.tmp)?$" % base
+        )
+
+    # -- called from the driver (any thread) --------------------------------
+
+    def enable(self, note=""):
+        if self.enabled:
+            return
+        self.last_error = None
+        self.enabled = True
+        if self.threaded and (self._thread is None or not self._thread.is_alive()):
+            self._thread = threading.Thread(target=self._run, name="cfs-dump")
+            self._thread.daemon = True
+            self._thread.start()
+        self._put((self.clock(), "#", "start debug_dump %s" % note))
+
+    def disable(self, note=""):
+        if not self.enabled:
+            return
+        self._put((self.clock(), "#", "stop debug_dump %s" % note))
+        self._put((None, "close", None))
+        self.enabled = False
+
+    def log(self, direction, data):
+        if self.enabled and data:
+            self._put((self.clock(), direction, bytes(data)))
+
+    def mark(self, text):
+        if self.enabled:
+            self._put((self.clock(), "MARK", text))
+
+    def note(self, text):
+        if self.enabled:
+            self._put((self.clock(), "#", text))
+
+    def close(self):
+        """Flush and stop the writer thread (klippy:disconnect)."""
+        self.disable("klippy disconnect")
+        if self._thread is not None:
+            self._queue.put(self._STOP)
+            self._thread.join(timeout=2.0)
+            self._thread = None
+
+    def _put(self, entry):
+        if not self.threaded:
+            self._handle(entry)
+            return
+        try:
+            self._queue.put_nowait(entry)
+        except Full:
+            with self._lock:
+                self._dropped += 1
+
+    # -- writer thread ------------------------------------------------------
+
+    def _run(self):
+        while True:
+            entry = self._queue.get()
+            if entry is self._STOP:
+                return
+            self._handle(entry)
+
+    def _handle(self, entry):
+        ts, kind, payload = entry
+        try:
+            if kind == "close":
+                self._close_file()
+                return
+            self._open_for(ts)
+            with self._lock:
+                dropped, self._dropped = self._dropped, 0
+            if dropped:
+                self._fh.write("# dropped %d entries (queue full)\n" % dropped)
+            if kind == "#":
+                self._fh.write("# %s %.6f %s\n" % (dump_stamp(ts), ts, payload))
+            elif kind == "MARK":
+                self._fh.write("%s %.6f MARK %s\n" % (dump_stamp(ts), ts, payload))
+            else:
+                self._fh.write(
+                    "%s %.6f %s %s\n" % (dump_stamp(ts), ts, kind, payload.hex())
+                )
+        except (OSError, ValueError) as e:
+            self._fail(e)
+
+    def _fail(self, error):
+        self.last_error = str(error)
+        logging.warning("cfs: debug_dump turned off: %s", error)
+        self.enabled = False
+        try:
+            if self._fh is not None:
+                self._fh.close()
+        except OSError:
+            pass
+        self._fh = None
+        self._window = None
+
+    def window_start(self, ts):
+        lt = time.localtime(ts)
+        hour = lt.tm_hour - lt.tm_hour % self.window_hours
+        return (lt.tm_year, lt.tm_mon, lt.tm_mday, hour)
+
+    def path_for(self, window):
+        return "%s_%04d-%02d-%02d_%02d.txt" % ((self.prefix,) + window)
+
+    def _open_for(self, ts):
+        window = self.window_start(ts)
+        if self._fh is not None and window == self._window:
+            return
+        self._close_file()
+        directory = os.path.dirname(self.prefix)
+        if not os.path.isdir(directory):
+            os.makedirs(directory)
+        path = self.path_for(window)
+        self._fh = open(path, "a", buffering=1)
+        self._window = window
+        self.file_path = path
+        self._housekeeping(path)
+
+    def _close_file(self):
+        if self._fh is None:
+            return
+        self._fh.close()
+        self._fh = None
+        self._window = None
+
+    def _housekeeping(self, current):
+        """Gzip every finished chunk, then drop .gz older than keep_days."""
+        directory = os.path.dirname(self.prefix)
+        cutoff = self.clock() - self.keep_days * 86400.0
+        for name in sorted(os.listdir(directory)):
+            path = os.path.join(directory, name)
+            if not self._name_re.match(name) or path == current:
+                continue
+            if not os.path.exists(path):
+                continue  # renamed by an earlier step of this loop
+            if name.endswith(".tmp"):
+                os.remove(
+                    path
+                )  # compression cut short (crash); the .txt is still there
+                continue
+            if name.endswith(".txt"):
+                path = self._compress(path)
+            if self.keep_days > 0 and os.path.getmtime(path) < cutoff:
+                os.remove(path)
+
+    @staticmethod
+    def _compress(path):
+        target = path + ".gz"
+        tmp = target + ".tmp"
+        with open(path, "rb") as src, gzip.open(tmp, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        stat = os.stat(path)
+        os.utime(tmp, (stat.st_atime, stat.st_mtime))  # retention uses the chunk's age
+        os.rename(tmp, target)
+        os.remove(path)
+        return target
+
+
+class _DumpSerial:
+    """Wraps the serial port: every write and read also goes to the dump."""
+
+    def __init__(self, port, dump):
+        self._port = port
+        self._dump = dump
+
+    def write(self, data):
+        result = self._port.write(data)
+        self._dump.log(DUMP_TO_CFS, data)
+        return result
+
+    def read(self, size=1):
+        data = self._port.read(size)
+        if data:
+            self._dump.log(DUMP_FROM_CFS, data)
+        return data
+
+    def __getattr__(self, name):
+        return getattr(self._port, name)
+
+
 class CfsSpoolSensor:
     """Filament-sensor style status for one spool, from the driver's presence cache.
 
@@ -352,6 +586,23 @@ class CfsConnection:
                 "filament_switch_sensor spool%d" % slot, CfsSpoolSensor(self, slot)
             )
 
+        # RS485 traffic log (CfsDumpWriter). The port is always wrapped, so
+        # CFS_DEBUG_DUMP ENABLE=1 works on an open link without a restart.
+        chunks = config.getint(
+            "debug_dump_chunks_per_day", default=4, minval=1, maxval=24
+        )
+        if 24 % chunks:
+            raise config.error(
+                "debug_dump_chunks_per_day must divide 24 (1, 2, 3, 4, 6, 8, 12, 24)"
+            )
+        self.debug_dump = CfsDumpWriter(
+            config.get("debug_dump_path", default=self._default_dump_prefix()),
+            chunks_per_day=chunks,
+            keep_days=config.getfloat("debug_dump_keep_days", default=2.0, minval=0.0),
+        )
+        if config.getboolean("debug_dump", default=False):
+            self.debug_dump.enable("(config)")
+
         self._serial = None
         self._rx_queue = Queue()
         self._rx_stop = threading.Event()
@@ -457,6 +708,21 @@ class CfsConnection:
             self.cmd_CFS_REWIND_CHECK,
             desc=self.cmd_CFS_REWIND_CHECK_help,
         )
+        self.gcode.register_command(
+            "CFS_DEBUG_DUMP", self.cmd_CFS_DEBUG_DUMP, desc=self.cmd_CFS_DEBUG_DUMP_help
+        )
+        self.gcode.register_command(
+            "CFS_DUMP_MARK", self.cmd_CFS_DUMP_MARK, desc=self.cmd_CFS_DUMP_MARK_help
+        )
+
+    def _default_dump_prefix(self):
+        # Next to klippy.log, so Fluidd/Mainsail list the files for download.
+        log_file = None
+        get_args = getattr(self.printer, "get_start_args", None)
+        if get_args is not None:
+            log_file = get_args().get("log_file")
+        directory = os.path.dirname(log_file) if log_file else "/tmp"
+        return os.path.join(directory, "cfs_dump")
 
     def _parse_hex(self, hex_str, field_name):
         if not hex_str:
@@ -645,6 +911,7 @@ class CfsConnection:
     def _on_disconnect(self):
         self._closing = True
         self._disconnect()
+        self.debug_dump.close()
 
     def _on_shutdown(self):
         # A running CFS_FEED sees this within check_interval and sends stop.
@@ -721,12 +988,16 @@ class CfsConnection:
             try:
                 self._clear_rx_queue()
                 self._last_error = None
-                self._serial = serial.Serial(
-                    self.serial_port,
-                    self.baud,
-                    timeout=self.timeout,
-                    write_timeout=self.timeout,
+                self._serial = _DumpSerial(
+                    serial.Serial(
+                        self.serial_port,
+                        self.baud,
+                        timeout=self.timeout,
+                        write_timeout=self.timeout,
+                    ),
+                    self.debug_dump,
                 )
+                self.debug_dump.note("open %s @ %d" % (self.serial_port, self.baud))
                 self._rx_stop.clear()
                 self._rx_thread = threading.Thread(target=self._rx_loop)
                 self._rx_thread.daemon = True
@@ -844,6 +1115,8 @@ class CfsConnection:
             # slot number for a single bit, 0 for an empty path, -1 otherwise.
             "path_mask": self._path_mask,
             "path_spool": _path_spool(self._path_mask),
+            "debug_dump": self.debug_dump.enabled,
+            "debug_dump_file": self.debug_dump.file_path or "",
         }
         for index in range(4):
             key = "spool%d_detected" % (index + 1)
@@ -874,6 +1147,44 @@ class CfsConnection:
             "buffer_state": self._buffer_state,
         }
         gcmd.respond_info("cfs: %s" % (status,))
+
+    cmd_CFS_DEBUG_DUMP_help = (
+        "Show the RS485 debug dump state; ENABLE=1|0 turns it on or off until restart."
+    )
+
+    def cmd_CFS_DEBUG_DUMP(self, gcmd):
+        enable = gcmd.get("ENABLE", None)
+        if enable is not None:
+            if str(enable) not in ("0", "1"):
+                raise gcmd.error("ENABLE must be 0 or 1")
+            if str(enable) == "1":
+                self.debug_dump.enable("(CFS_DEBUG_DUMP)")
+            else:
+                self.debug_dump.disable("(CFS_DEBUG_DUMP)")
+        dump = self.debug_dump
+        msg = "cfs debug_dump: %s, %d chunks/day, keep %s days, prefix %s" % (
+            "on" if dump.enabled else "off",
+            dump.chunks_per_day,
+            ("%g" % dump.keep_days) if dump.keep_days > 0 else "all",
+            dump.prefix,
+        )
+        if dump.file_path:
+            msg += ", file %s" % dump.file_path
+        if dump.last_error:
+            msg += ", last error: %s" % dump.last_error
+        gcmd.respond_info(msg)
+
+    cmd_CFS_DUMP_MARK_help = 'Write a MARK line into the debug dump: TEXT="step name".'
+
+    def cmd_CFS_DUMP_MARK(self, gcmd):
+        text = gcmd.get("TEXT", "").strip()
+        if not text:
+            raise gcmd.error('CFS_DUMP_MARK needs TEXT="..."')
+        if not self.debug_dump.enabled:
+            gcmd.respond_info("cfs debug_dump is off; mark not written")
+            return
+        self.debug_dump.mark(" ".join(text.split()))
+        gcmd.respond_info("cfs mark: %s" % text)
 
     cmd_CFS_SEND_HEX_help = (
         "Send raw hex payload to CFS; optional WAIT=1 waits for one response frame."

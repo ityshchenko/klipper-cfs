@@ -672,6 +672,13 @@ class CfsConnection:
                     self._heartbeat_misses = 0
                     logging.info("cfs: reconnected")
                 return eventtime + self.heartbeat_interval
+            if self._feed_active:
+                # The box does not answer A2 while it feeds (live 2026-12-10
+                # 02:28:11-19), and the stock host sends no A2 during a feed
+                # (Cube capture 21:34:24-39). Probing here closed the port
+                # mid-feed, so the feed stop was never sent.
+                self._heartbeat_misses = 0
+                return eventtime + self.heartbeat_interval
             alive = self._probe()
             if alive is None:
                 pass  # a command holds the bus; check again next tick
@@ -997,6 +1004,10 @@ class CfsConnection:
             return parsed["status"], value
 
         def stop(reason):
+            if self._serial is None:
+                # Nothing can be sent. Say so loudly: the box may still feed.
+                logging.error("cfs: feed stop for slot %d NOT sent: port closed", spool)
+                return
             if reason != "sensor":
                 # After a 0x0C poll the factory sends sub 04 then sub 06
                 # (capture 2026-12-08, spool 1, 20:47:46).

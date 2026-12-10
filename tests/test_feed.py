@@ -420,3 +420,38 @@ def test_run_feed_checks_sensor_between_polls():
     assert len(script.calls) == 2
     assert moved == pytest.approx(1074.56 - 770.06, abs=0.01)
     assert all(p <= 0.05 + 1e-9 for p in script.pauses)
+
+
+def test_heartbeat_does_not_probe_or_close_port_during_feed(conn):
+    # Live 2026-12-10 02:28: the box did not answer A2 while feeding slot 2,
+    # three misses closed the port, and the feed stop was never sent.
+    # The stock host sends no A2 during a feed (Cube 21:34:24-39). Here the
+    # heartbeat fires every 4 s of feed time; the capture script has no A2,
+    # so any probe would fail the frame check.
+    sensor = FakeSensor()
+    polls = {"n": 0}
+
+    def on_write(frame):
+        if frame == bytes.fromhex("f70106ff10080500b8"):
+            polls["n"] += 1
+            if polls["n"] == 6:
+                sensor.detected = True
+
+    _sensor_conn(conn, sensor)
+    conn._serial = CaptureSerial(conn, SLOT4_LOAD, on_write)
+    clock = {"t": 0.0, "next_beat": 4.0}
+
+    def pause(_waketime):
+        clock["t"] += 0.05
+        if clock["t"] >= clock["next_beat"]:
+            clock["next_beat"] += conn.heartbeat_interval
+            conn._heartbeat(clock["t"])
+
+    conn.reactor.pause = pause
+    conn.cmd_CFS_FEED(
+        DummyCmd({"SPOOL": 4, "LENGTH": 2500.0, "SENSOR": "filament_sensor_2"})
+    )
+    assert conn._serial.done()  # stop 10 08 06 00 was sent, no A2 in between
+    assert conn._connected is True
+    assert conn._heartbeat_misses == 0
+    assert conn.get_status()["last_feed_reason"] == "sensor"

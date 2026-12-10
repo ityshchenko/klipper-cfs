@@ -1,0 +1,29 @@
+name: Feature request
+description: Support for a new command, box behaviour, macro or integration (Klipper, Kalico, Happy Hare, Spoolman).
+labels: [enhancement]
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched the open and closed issues, and this request is new.
+          required: true
+
+  - type: textarea
+    id: request
+    attributes:
+      label: What you would like
+      description: The behaviour you want and why. For box features, what the stock firmware does.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence (highly appreciated)
+      description: |
+        A CFS tty dump of the stock firmware doing it (`tools/cfs_serial_proxy.py`, see the README),
+        `klippy.log`, or the G-code that uses it. New box functions are only added with a capture to test against.
+    validations:
+      required: false

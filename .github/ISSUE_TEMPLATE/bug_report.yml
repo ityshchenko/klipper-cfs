@@ -1,0 +1,107 @@
+name: Bug report
+description: Something goes wrong with the CFS driver, the macros or a tool change.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Before you write it, please **search the
+        [open and closed issues](https://github.com/ityshchenko/klipper-cfs/issues?q=is%3Aissue)**
+        and check that the problem is new. If an issue already covers it, add your logs there.
+
+        A report needs **steps to reproduce** and **`klippy.log`**. A **CFS tty dump** and the
+        **G-code** that triggered the problem are highly appreciated: most CFS bugs can only be
+        fixed from the bytes on the RS485 bus.
+
+        Before you attach files, remove passwords, API keys and anything else private.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched the open and closed issues, and this problem is new.
+          required: true
+        - label: I use the latest `master` of this repo (or I name the commit below).
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead. Error messages from the console go here too.
+      placeholder: |
+        Expected: T2 loads spool 3 and purges into the chute.
+        Actual: the feed stops after 16 s with "EXTRUDE_ERR8" and the macro aborts.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Starting from a restart of Klipper, the exact commands or print steps. Include which slot and which filament.
+      placeholder: |
+        1. FIRMWARE_RESTART, HOME_XY, heat the nozzle to 240
+        2. T1 (slot 2, PLA)
+        3. T2 (slot 3, PETG)
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: klippy_log
+    attributes:
+      label: klippy.log
+      description: |
+        Attach the whole file (drag and drop it here; zip it if GitHub refuses the size). On a K1 / K1 Max it is
+        `/usr/data/printer_data/logs/klippy.log`. Take it right after the problem, before restarting Klipper again.
+      placeholder: Drop klippy.log (or klippy.log.zip) here.
+    validations:
+      required: true
+
+  - type: textarea
+    id: tty_dump
+    attributes:
+      label: CFS tty dump (highly appreciated)
+      description: |
+        A capture of the RS485 traffic made with `tools/cfs_serial_proxy.py` while you reproduce the problem,
+        ideally with a `mark` before each step. See "Capturing RS485 traffic (proxy)" in the README.
+        Attach the `cap_<name>.txt` (and `.bin`) files, or `frames_decoded.txt` from `tools/decode_capture.py`.
+      placeholder: Drop cap_NAME.txt / cap_NAME.bin / frames_decoded.txt here.
+    validations:
+      required: false
+
+  - type: textarea
+    id: gcode
+    attributes:
+      label: G-code (highly appreciated)
+      description: The G-code file or the commands that triggered the problem. For a print, the sliced file (zipped) and the slicer with its version.
+      placeholder: Drop the .gcode (zipped) here, or paste the commands.
+    validations:
+      required: false
+
+  - type: textarea
+    id: status
+    attributes:
+      label: Box status
+      description: Output of the read-only commands `CFS_STATUS`, `CFS_ONLINE_CHECK` and `CFS_FILAMENT_STATUS` from the console.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Printer, firmware, klipper-cfs commit, Klipper (or Kalico) version, Happy Hare or Spoolman if used, and anything changed in the configs.
+      value: |
+        - Printer: K1 Max
+        - Printer firmware:
+        - klipper-cfs commit:
+        - Klipper / Kalico version:
+        - CFS boxes and slots in use:
+        - Happy Hare / Spoolman / Moonraker:
+        - Config changes from the repo defaults:
+    validations:
+      required: true

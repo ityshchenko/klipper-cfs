@@ -1,0 +1,9 @@
+# Every issue goes through a form, so the search check and the logs are always asked for.
+blank_issues_enabled: false
+contact_links:
+  - name: Search existing issues
+    url: https://github.com/ityshchenko/klipper-cfs/issues?q=is%3Aissue
+    about: Check open and closed issues first; the problem may already be known or fixed.
+  - name: Documentation
+    url: https://github.com/ityshchenko/klipper-cfs#readme
+    about: Installation, capturing RS485 traffic, settings, macros and known issues.

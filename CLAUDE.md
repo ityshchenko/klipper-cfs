@@ -26,7 +26,7 @@ tools/
 dumps/<date>-<topic>/      captures, decoded frames, klippy windows, README with labelled findings
 docs/                      reverse engineering, test procedures, printer override and revert, ERR8 review
 .claude/skills/            klipper-compat, cfs-hardware-debug
-.github/                   CI and test-report workflows, Dependabot
+.github/                   CI and test-report workflows, Dependabot, issue forms (search first; steps + klippy.log required)
 tox.ini                    test environments: py38, py311..py315, target (printer pins), coverage
 scripts/cfs_cli.py         broken, do not use
 ```

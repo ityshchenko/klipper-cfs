@@ -1,0 +1,5 @@
+[INFO] 2020-03-01 14:00:20,971 [root] [klippy:run:265] Start printer at Sun Mar  1 14:00:20 2020 (1583064021.0 21.8)
+[INFO] 2020-03-01 14:00:20,676 [root] [klippy:run:265] Start printer at Sun Mar  1 14:00:20 2020 (1583064020.7 21.5)
+[INFO] 2020-03-01 14:00:20,855 [root] [klippy:run:265] Start printer at Sun Mar  1 14:00:20 2020 (1583064020.9 21.7)
+[INFO] 2020-03-01 14:00:38,740 [root] [creality_cfs:_do_connect:1113] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2020-03-01 14:00:44,266 [root] [creality_cfs:_readdress:1041] cfs: box was unaddressed (power loss?), assigned address 01 to UID 5C5130031491B0154C303933

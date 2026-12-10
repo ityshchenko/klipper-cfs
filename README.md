@@ -97,7 +97,9 @@ CFS_DEBUG_DUMP ENABLE=0
 Files go next to `klippy.log` (`/usr/data/printer_data/logs/cfs_dump_<YYYY-MM-DD>_<HH>.txt` on a
 K1), so Fluidd and Mainsail list them for download. The day is split into
 `debug_dump_chunks_per_day` windows (default 4: 00, 06, 12, 18). Finished windows are gzipped,
-and `.gz` files older than `debug_dump_keep_days` (default 2) are deleted. A disk error turns the
+and the newest `debug_dump_keep_days` × windows of them are kept (default 2 × 4 = 8). Retention
+counts chunks rather than dates: the K1 has no RTC and boots at 2020-03-01 until NTP syncs, so a
+boot-time chunk is named `cfs_dump_2020-03-01_<HH>` and kept like any other. A disk error turns the
 dump off with a warning in `klippy.log`; it never stops the driver. Decode one or more chunks
 (`.gz` included) in time order:
 

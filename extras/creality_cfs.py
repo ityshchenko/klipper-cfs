@@ -7,6 +7,7 @@ It does not invoke nozzle-cleaning, movement, or heater actions.
 import binascii
 import gzip
 import logging
+import math
 import os
 import re
 import shutil
@@ -220,9 +221,11 @@ class CfsDumpWriter:
 
     The day is split into chunks_per_day windows aligned to local midnight
     (4: 00, 06, 12, 18). Each window is one file, <prefix>_<YYYY-MM-DD>_<HH>.txt.
-    Finished windows are gzipped; .gz files older than keep_days are deleted
-    (0 keeps them). Callers only queue entries; a writer thread does the file
-    work, so the reactor and the serial reader never wait for the disk. An
+    Finished windows are gzipped; only the newest keep_days * chunks_per_day
+    of them are kept (0 keeps all), counted rather than dated, so a wrong boot
+    clock does not delete anything. Callers only queue entries; a writer thread
+    does the file work, so the reactor and the serial reader never wait for the
+    disk. An
     OSError turns the dump off with one warning; it never reaches the driver.
     """
 
@@ -376,10 +379,20 @@ class CfsDumpWriter:
         self._fh = None
         self._window = None
 
+    def keep_chunks(self):
+        """Finished chunks kept: keep_days worth of windows (0 = all)."""
+        if self.keep_days <= 0:
+            return None
+        return max(1, int(math.ceil(self.keep_days * self.chunks_per_day)))
+
     def _housekeeping(self, current):
-        """Gzip every finished chunk, then drop .gz older than keep_days."""
+        """Gzip every finished chunk, then keep only the newest keep_chunks().
+
+        Retention counts chunks instead of comparing dates: the K1 has no RTC
+        and boots at 2020-03-01 until NTP syncs (2026-12-10 17:15), and an
+        age check then deleted the boot chunk at once.
+        """
         directory = os.path.dirname(self.prefix)
-        cutoff = self.clock() - self.keep_days * 86400.0
         for name in sorted(os.listdir(directory)):
             path = os.path.join(directory, name)
             if not self._name_re.match(name) or path == current:
@@ -392,19 +405,37 @@ class CfsDumpWriter:
                 )  # compression cut short (crash); the .txt is still there
                 continue
             if name.endswith(".txt"):
-                path = self._compress(path)
-            if self.keep_days > 0 and os.path.getmtime(path) < cutoff:
-                os.remove(path)
+                self._compress(path)
+        keep = self.keep_chunks()
+        if keep is None:
+            return
+        chunks = []
+        for name in os.listdir(directory):
+            if self._name_re.match(name) and name.endswith(".txt.gz"):
+                path = os.path.join(directory, name)
+                chunks.append((os.path.getmtime(path), name, path))
+        chunks.sort()
+        for _, _, path in chunks[: max(0, len(chunks) - keep)]:
+            os.remove(path)
 
     @staticmethod
     def _compress(path):
+        """<chunk>.txt -> <chunk>.txt.gz. When that .gz exists (the same
+        window written again after a clock jump or a restart), the text is
+        appended as a second gzip member; gzip and zcat read both."""
         target = path + ".gz"
         tmp = target + ".tmp"
         with open(path, "rb") as src, gzip.open(tmp, "wb") as dst:
             shutil.copyfileobj(src, dst)
-        stat = os.stat(path)
-        os.utime(tmp, (stat.st_atime, stat.st_mtime))  # retention uses the chunk's age
-        os.rename(tmp, target)
+        mtime = os.stat(path).st_mtime
+        if os.path.exists(target):
+            mtime = max(mtime, os.stat(target).st_mtime)
+            with open(target, "ab") as dst, open(tmp, "rb") as src:
+                shutil.copyfileobj(src, dst)
+            os.remove(tmp)
+        else:
+            os.rename(tmp, target)
+        os.utime(target, (mtime, mtime))
         os.remove(path)
         return target
 

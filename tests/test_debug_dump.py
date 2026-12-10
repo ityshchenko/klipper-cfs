@@ -143,39 +143,76 @@ def test_other_chunk_sizes(tmp_path, chunks, hours):
     assert [n.split("_")[-1][:2] for n in names] == hours
 
 
-def test_restart_gzips_leftovers_and_drops_chunks_older_than_keep_days(tmp_path):
+def _gz(path, text, mtime):
+    path.write_bytes(gzip.compress(text.encode()))
+    os.utime(str(path), (mtime, mtime))
+
+
+def test_restart_gzips_leftovers_and_keeps_the_newest_chunks(tmp_path):
     now = local(2026, 12, 10, 13, 0)
     stray = tmp_path / "cfs_dump_2026-12-10_06.txt"  # Klipper stopped mid-chunk
     stray.write_text("x 1.0 < f7\n")
     os.utime(str(stray), (now - 3600, now - 3600))
-    old = tmp_path / "cfs_dump_2026-12-07_18.txt.gz"
-    old.write_bytes(gzip.compress(b"old\n"))
-    os.utime(str(old), (now - 3 * 86400, now - 3 * 86400))
+    for day in range(1, 10):  # 9 old chunks, one per day
+        name = "cfs_dump_2026-12-%02d_18.txt.gz" % day
+        _gz(tmp_path / name, "old\n", now - (10 - day) * 86400)
     half = tmp_path / "cfs_dump_2026-12-09_18.txt.gz.tmp"  # gzip cut short
     half.write_bytes(b"\x1f")
     other = tmp_path / "klippy.log"
     other.write_text("not ours\n")
     os.utime(str(other), (0, 0))
-    w = writer(tmp_path, Clock(now), keep_days=2)
+    w = writer(tmp_path, Clock(now), keep_days=2)  # 2 days x 4 = 8 chunks
+    assert w.keep_chunks() == 8
     w.enable()
-    assert sorted(os.listdir(str(tmp_path))) == [
-        "cfs_dump_2026-12-10_06.txt.gz",
-        "cfs_dump_2026-12-10_12.txt",
-        "klippy.log",
-    ]
+    names = sorted(os.listdir(str(tmp_path)))
+    assert "klippy.log" in names and "cfs_dump_2026-12-10_12.txt" in names
+    assert not any(n.endswith(".tmp") for n in names)
+    kept = [n for n in names if n.endswith(".txt.gz")]
+    assert len(kept) == 8
+    assert "cfs_dump_2026-12-10_06.txt.gz" in kept  # the stray: newest finished chunk
+    assert "cfs_dump_2026-12-01_18.txt.gz" not in kept  # the oldest two are dropped
+    assert "cfs_dump_2026-12-02_18.txt.gz" not in kept
     assert lines_of(str(stray) + ".gz") == ["x 1.0 < f7"]
-    # The .gz keeps the chunk's age, so retention counts from the last line.
     assert os.path.getmtime(str(stray) + ".gz") == pytest.approx(now - 3600)
 
 
-def test_keep_days_zero_keeps_everything(tmp_path):
-    now = local(2026, 12, 10, 13, 0)
-    old = tmp_path / "cfs_dump_2025-01-01_00.txt.gz"
-    old.write_bytes(gzip.compress(b"old\n"))
-    os.utime(str(old), (0, 0))
-    w = writer(tmp_path, Clock(now), keep_days=0)
+def test_wrong_boot_clock_deletes_nothing(tmp_path):
+    # [log] 2026-12-10: the K1 has no RTC. After a power cycle it booted at
+    # 2020-03-01 14:00 and NTP set 2026-12-10 17:15 about 15 min later. With a
+    # date-based retention the boot chunk (the re-address frames) was deleted
+    # at once, and the same-window chunk from before the reboot would have
+    # been overwritten.
+    clock = Clock(local(2026, 12, 10, 16, 44))
+    w = writer(tmp_path, clock)
     w.enable()
-    assert old.exists()
+    w.log("<", b"\x01")  # before the reboot, window 12
+    w.disable()
+    clock.now = local(2020, 3, 1, 14, 0, 38.0)  # boot, clock not set
+    w.enable()
+    w.log("<", b"\x02")
+    clock.now = local(2026, 12, 10, 17, 15, 58.0)  # NTP sync
+    w.log("<", b"\x03")
+    clock.now = local(2026, 12, 10, 18, 0, 1.0)  # next window
+    w.log("<", b"\x04")
+    names = sorted(os.listdir(str(tmp_path)))
+    assert names == [
+        "cfs_dump_2020-03-01_12.txt.gz",
+        "cfs_dump_2026-12-10_12.txt.gz",
+        "cfs_dump_2026-12-10_18.txt",
+    ]
+    boot = lines_of(str(tmp_path / names[0]))
+    assert boot[-1].endswith(" < 02")
+    data = [ln for ln in lines_of(str(tmp_path / names[1])) if not ln.startswith("#")]
+    assert [ln.rsplit(" ", 1)[1] for ln in data] == ["01", "03"]  # both parts, in order
+
+
+def test_keep_days_zero_keeps_everything(tmp_path):
+    for day in range(1, 20):
+        _gz(tmp_path / ("cfs_dump_2026-11-%02d_00.txt.gz" % day), "old\n", 0)
+    w = writer(tmp_path, Clock(local(2026, 12, 10, 13, 0)), keep_days=0)
+    assert w.keep_chunks() is None
+    w.enable()
+    assert len([n for n in os.listdir(str(tmp_path)) if n.endswith(".gz")]) == 19
 
 
 def test_chunks_must_divide_the_day(tmp_path):

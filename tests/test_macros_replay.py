@@ -362,10 +362,11 @@ def test_purge_extrudes_load_plus_purge_then_bumps_chute(conn):
     e = o.index("G1 E140.0 F300.0")
     assert "G1 Y305.5 F12000.0" in o[:e]  # at CHUTE before extruding
     bumps = o[e + 2 : e + 6]  # after M400
+    # Each bump starts chute_bump_back (10 mm) behind PRECHUTE.
     assert bumps == [
-        "G1 Y292.5 F7000",
+        "G1 Y282.5 F7000",
         "G1 Y305.5 F7000",
-        "G1 Y292.5 F7000",
+        "G1 Y282.5 F7000",
         "G1 Y305.5 F7000",
     ]
     assert o[e + 6] == "G1 Y292.5 F12000"
@@ -377,7 +378,7 @@ def test_purge_parameters_and_guards(conn):
     _homed(r)
     r.run("CFS_PURGE LOAD=0 LEN=30 BUMPS=3")
     assert "G1 E30.0 F300.0" in r.other
-    assert r.other.count("G1 Y292.5 F7000") == 3
+    assert r.other.count("G1 Y282.5 F7000") == 3
     r.other.clear()
     with pytest.raises(MacroError, match="0..300"):
         r.run("CFS_PURGE LEN=400")
@@ -419,3 +420,24 @@ def test_change_park_never_moves_unhomed_z(conn):
     r2.scheduled["_CFS_CHANGE_NEXT"] = 1
     r2.run_delayed("_CFS_CHANGE_NEXT")
     assert "G1 Z30.0 F600" in r2.other
+
+
+def test_safe_move_backs_off_only_when_x_travels(conn):
+    # [logic] User report 2026-12-10: before each cut and each purge the head
+    # backed off to Y 200 and came back. PRECUT -> CUT and PRECHUTE -> CHUTE
+    # share X, so only Y moves there.
+    r = _runner(conn, positions=CHANGE_POSITIONS)
+    r.extra_status["toolhead"]["position"] = [38.0, 230.0, 0, 0]
+    r.run("CFS_SAFE_MOVE X=38 Y=306 SPEED=7000")
+    assert r.other == ["G90", "G1 Y306.0 F7000.0", "M400"]
+    r.other.clear()
+    r.run("CFS_SAFE_MOVE X=185 Y=292.5")
+    assert r.other == [
+        "G90",
+        "G1 Y200.0 F12000",
+        "M400",
+        "G1 X185.0 F12000",
+        "M400",
+        "G1 Y292.5 F12000.0",
+        "M400",
+    ]

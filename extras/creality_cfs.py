@@ -482,6 +482,10 @@ class CfsConnection:
         while self._bus_busy and self.reactor.monotonic() < deadline:
             self.reactor.pause(self.reactor.monotonic() +
                                self.rx_poll_interval)
+        # The wait yields to the reactor, so the heartbeat may have closed the
+        # port meanwhile (seen live 2026-12-10 02:18:31 with a silent box).
+        if self._serial is None or not self._connected:
+            raise self.printer.command_error('cfs is not connected')
         self._bus_busy = True
 
     def _require_connected(self, gcmd):
@@ -1051,7 +1055,11 @@ class CfsConnection:
                                    wait=True)
         pdata = result['parsed']['data']
         mask = pdata[0] if pdata else None
-        if mask is not None and result['parsed']['status'] == 0:
+        # Only bank 00 (material) is spool presence. Bank 01 (connections,
+        # meaning from k1c-cfs-klipper) read 00 live with all four spools in
+        # (2026-12-10 02:20:37) and must not overwrite the cache.
+        if mask is not None and result['parsed']['status'] == 0 and \
+                data == b'\x00':
             self._cache_presence(mask)
         status = {
             'raw': _to_hex(result['rx']),

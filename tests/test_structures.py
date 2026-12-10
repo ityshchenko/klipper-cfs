@@ -183,6 +183,7 @@ def test_query_frame_timeout_raises(conn):
             pass
 
     conn._serial = SerialStub()
+    conn._connected = True
     conn._wait_for_rx = lambda _deadline: None
     with pytest.raises(RuntimeError, match='cfs response timeout'):
         conn._query_frame(0x01, 0x04, b'\x00', wait=True)

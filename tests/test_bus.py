@@ -194,3 +194,33 @@ def test_get_status_reports_link_and_latch(conn):
 def test_status_names():
     assert status_name(0x0C) == '0x0C EXTRUDE_ERR8'
     assert status_name(0x77) == '0x77 unknown'
+
+
+def test_command_waiting_for_heartbeat_sees_closed_port(conn):
+    # Live 2026-12-10 02:18:31: CFS_QUERY waited for the heartbeat probe,
+    # the probe's third miss closed the port, and the command wrote to None.
+    conn._serial = FakeSerial(conn)
+    conn._bus_busy = True
+
+    def pause(waketime):
+        conn.reactor.now = waketime
+        conn._bus_busy = False      # probe finished ...
+        conn._serial = None         # ... and the heartbeat closed the port
+        conn._connected = False
+
+    conn.reactor.pause = pause
+    with pytest.raises(RuntimeError, match='cfs is not connected'):
+        conn.cmd_CFS_QUERY(DummyCmd({'FN': 0xA1, 'ADDR': 0xFE, 'STATUS': 0,
+                                     'DATA_HEX': 'FEFE'}))
+    assert conn._bus_busy is False
+
+
+def test_connections_bank_does_not_overwrite_presence(conn):
+    # Live 2026-12-10 02:20:37: bank 00 replied 0F, bank 01 replied 00.
+    conn._serial = FakeSerial(conn, [['f7010400080fdd'], ['f70104000800f0']])
+    conn.cmd_CFS_FILAMENT_STATUS(DummyCmd({}))
+    conn.cmd_CFS_FILAMENT_STATUS(DummyCmd({'DATA_HEX': '01'}))
+    # Request frames as in the Cube capture (21:25:18 and 21:33:37).
+    assert conn._serial.writes == [_bytes('f70104ff0800db'),
+                                   _bytes('f70104ff0801dc')]
+    assert conn.get_status()['mask'] == 0x0F

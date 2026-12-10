@@ -7,14 +7,13 @@ Frames are copied from dumps/*/frames_decoded.txt. Each script entry is
 
 
 def hexb(text):
-    return bytes.fromhex(text.replace(' ', ''))
+    return bytes.fromhex(text.replace(" ", ""))
 
 
-class CaptureSerial(object):
+class CaptureSerial:
     def __init__(self, conn, script, on_write=None):
         self.conn = conn
-        self.script = [(hexb(req), hexb(rep) if rep else None)
-                       for req, rep in script]
+        self.script = [(hexb(req), hexb(rep) if rep else None) for req, rep in script]
         self.writes = []
         self.on_write = on_write
 
@@ -22,11 +21,13 @@ class CaptureSerial(object):
         data = bytes(data)
         index = len(self.writes)
         self.writes.append(data)
-        assert index < len(self.script), (
-            'unexpected extra frame %s' % data.hex())
+        assert index < len(self.script), "unexpected extra frame %s" % data.hex()
         expected, reply = self.script[index]
-        assert data == expected, 'frame %d: sent %s, capture has %s' % (
-            index, data.hex(), expected.hex())
+        assert data == expected, "frame %d: sent %s, capture has %s" % (
+            index,
+            data.hex(),
+            expected.hex(),
+        )
         if reply is not None:
             self.conn._rx_queue.put((0.0, reply))
         if self.on_write is not None:
@@ -39,50 +40,50 @@ class CaptureSerial(object):
         return len(self.writes) == len(self.script)
 
 
-class FakeSensor(object):
+class FakeSensor:
     """filament_switch_sensor stand-in. `detected` is set by the test."""
 
     def __init__(self):
         self.detected = False
 
     def get_status(self, eventtime=None):
-        return {'filament_detected': self.detected, 'enabled': True}
+        return {"filament_detected": self.detected, "enabled": True}
 
 
 # Cube capture 2026-12-08, slot 4 (mask 08) load that the stock host ended
 # at 21:34:39.892 with sub 06 alone, 0.56 s after the last poll.
 SLOT4_LOAD = [
-    ('f70106ff10080000f9', 'f701040010000f'),        # 21:34:24 start
-    ('f70106ff10080400ad', 'f701030010cd'),          # 21:34:28 sub 04
-    ('f70106ff10080500b8', 'f701070010c44083c092'),  # 21:34:29 -770.06
-    ('f70106ff10080500b8', 'f701070010c48651ccd6'),  # 21:34:31 -1074.56
-    ('f70106ff10080500b8', 'f701070010c4aee2a0b7'),  # 21:34:33 -1399.08
-    ('f70106ff10080500b8', 'f701070010c4d77f370e'),  # 21:34:35 -1723.98
-    ('f70106ff10080500b8', 'f701070010c4ff18ba28'),  # 21:34:37 -2040.77
-    ('f70106ff10080500b8', 'f701070010c5132a442d'),  # 21:34:39 -2354.64
-    ('f70106ff1008060087', 'f701030010cd'),          # 21:34:39.892 sub 06
+    ("f70106ff10080000f9", "f701040010000f"),  # 21:34:24 start
+    ("f70106ff10080400ad", "f701030010cd"),  # 21:34:28 sub 04
+    ("f70106ff10080500b8", "f701070010c44083c092"),  # 21:34:29 -770.06
+    ("f70106ff10080500b8", "f701070010c48651ccd6"),  # 21:34:31 -1074.56
+    ("f70106ff10080500b8", "f701070010c4aee2a0b7"),  # 21:34:33 -1399.08
+    ("f70106ff10080500b8", "f701070010c4d77f370e"),  # 21:34:35 -1723.98
+    ("f70106ff10080500b8", "f701070010c4ff18ba28"),  # 21:34:37 -2040.77
+    ("f70106ff10080500b8", "f701070010c5132a442d"),  # 21:34:39 -2354.64
+    ("f70106ff1008060087", "f701030010cd"),  # 21:34:39.892 sub 06
 ]
 # Right after that load: buffer read, then PRINT mode for slot 4.
 SLOT4_AFTER_LOAD = [
-    ('f70103ff0571', 'f7010400050019'),              # 21:34:47 buffer 00
-    ('f70105ff0408003f', 'f701030004a1'),            # 21:34:47 04 08 00
+    ("f70103ff0571", "f7010400050019"),  # 21:34:47 buffer 00
+    ("f70105ff0408003f", "f701030004a1"),  # 21:34:47 04 08 00
 ]
 # Cube capture 21:36:56 to 21:37:14: IDLE, then rewind slot 4. The OP 1
 # reply has status 0x19.
 SLOT4_REWIND = [
-    ('f70105ff04000190', 'f701030004a1'),
-    ('f70105ff1108005d', 'f701030011ca'),
-    ('f70105ff1108015a', 'f70103191120'),
+    ("f70105ff04000190", "f701030004a1"),
+    ("f70105ff1108005d", "f701030011ca"),
+    ("f70105ff1108015a", "f70103191120"),
 ]
-IDLE = [('f70105ff04000190', 'f701030004a1')]
+IDLE = [("f70105ff04000190", "f701030004a1")]
 # Stock startup 21:25:18: pre-loading OPEN, all slots.
-PRELOAD_OPEN_ALL = [('f70105ff0d0f0169', 'f70103000d9e')]
+PRELOAD_OPEN_ALL = [("f70105ff0d0f0169", "f70103000d9e")]
 # Spool 1 capture 2026-12-08 20:48:45 to 20:49:16: IDLE, rewind slot 1 OP 0
 # and OP 1, all status 00.
 SLOT1_REWIND = [
-    ('f70105ff04000190', 'f701030004a1'),
-    ('f70105ff110100e0', 'f701030011ca'),
-    ('f70105ff110101e7', 'f701030011ca'),
+    ("f70105ff04000190", "f701030004a1"),
+    ("f70105ff110100e0", "f701030011ca"),
+    ("f70105ff110101e7", "f701030011ca"),
 ]
 # Cube capture 21:34:47.320: PRINT mode for slot 4 after the load.
-SLOT4_PRINT_MODE = [('f70105ff0408003f', 'f701030004a1')]
+SLOT4_PRINT_MODE = [("f70105ff0408003f", "f701030004a1")]

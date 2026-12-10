@@ -4,27 +4,34 @@ Tests marked [dump] compare every frame with a capture in dumps/. Tests
 marked [logic] have no capture yet and check only macro logic (guards,
 lengths, state).
 """
+
 import sys
 import types
 
 import pytest
 
-serial_stub = types.ModuleType('serial')
+serial_stub = types.ModuleType("serial")
 serial_stub.Serial = object
 serial_stub.SerialException = Exception
-sys.modules.setdefault('serial', serial_stub)
+sys.modules.setdefault("serial", serial_stub)
 
-pytest.importorskip('jinja2')
+pytest.importorskip("jinja2")
 
 from extras.creality_cfs import CfsConnection  # noqa: E402
-from tests.capture_replay import (IDLE, PRELOAD_OPEN_ALL,  # noqa: E402
-                                  SLOT1_REWIND, SLOT4_LOAD,
-                                  SLOT4_PRINT_MODE, SLOT4_REWIND,
-                                  CaptureSerial, FakeSensor)
+from tests.capture_replay import (  # noqa: E402
+    IDLE,
+    PRELOAD_OPEN_ALL,
+    SLOT1_REWIND,
+    SLOT4_LOAD,
+    SLOT4_PRINT_MODE,
+    SLOT4_REWIND,
+    CaptureSerial,
+    FakeSensor,
+)
 from tests.macro_runner import MacroError, MacroRunner  # noqa: E402
 from tests.test_structures import DummyConfig  # noqa: E402
 
-POLL_SLOT4 = bytes.fromhex('f70106ff10080500b8')
+POLL_SLOT4 = bytes.fromhex("f70106ff10080500b8")
 
 
 @pytest.fixture
@@ -32,29 +39,47 @@ def conn():
     c = CfsConnection(DummyConfig())
     c._connected = True
     c.sensor = FakeSensor()
-    c.printer.objects['filament_switch_sensor filament_sensor_2'] = c.sensor
+    c.printer.objects["filament_switch_sensor filament_sensor_2"] = c.sensor
     return c
 
 
 def _runner(conn, temp=25.0, positions=None):
-    pos = {k: None for k in ('precut_x', 'precut_y', 'cut_x', 'cut_y',
-                             'prechute_x', 'prechute_y', 'chute_x',
-                             'chute_y')}
+    pos = {
+        k: None
+        for k in (
+            "precut_x",
+            "precut_y",
+            "cut_x",
+            "cut_y",
+            "prechute_x",
+            "prechute_y",
+            "chute_x",
+            "chute_y",
+        )
+    }
     pos.update(positions or {})
-    return MacroRunner(conn, status={
-        'extruder': {'temperature': temp, 'target': temp},
-        'toolhead': {'homed_axes': '', 'max_accel': 5000.0,
-                     'max_velocity': 300.0, 'position': [0, 0, 0, 0]},
-        'cfs_positions': pos,
-    })
+    return MacroRunner(
+        conn,
+        status={
+            "extruder": {"temperature": temp, "target": temp},
+            "toolhead": {
+                "homed_axes": "",
+                "max_accel": 5000.0,
+                "max_velocity": 300.0,
+                "position": [0, 0, 0, 0],
+            },
+            "cfs_positions": pos,
+        },
+    )
 
 
 # --- [dump] ------------------------------------------------------------------
 
+
 def test_rewind_spool_matches_stock_sequence(conn):
     # [dump] spool 1 capture 20:48:45: IDLE, 11 01 00, 11 01 01.
     conn._serial = CaptureSerial(conn, SLOT1_REWIND)
-    _runner(conn).run('_CFS_REWIND_SPOOL SPOOL=1')
+    _runner(conn).run("_CFS_REWIND_SPOOL SPOOL=1")
     assert conn._serial.done()
     assert conn.error_state is None
 
@@ -62,40 +87,41 @@ def test_rewind_spool_matches_stock_sequence(conn):
 def test_rewind_spool_latches_captured_status_0x19(conn):
     # [dump] Cube capture 21:36:56: same order for slot 4, OP 1 answered 0x19.
     conn._serial = CaptureSerial(conn, SLOT4_REWIND)
-    with pytest.raises(MacroError, match='RETRUDE_ERR6'):
-        _runner(conn).run('_CFS_REWIND_SPOOL SPOOL=4')
+    with pytest.raises(MacroError, match="RETRUDE_ERR6"):
+        _runner(conn).run("_CFS_REWIND_SPOOL SPOOL=4")
     assert conn._serial.done()
-    assert conn.error_state.startswith('rewind status 0x19')
+    assert conn.error_state.startswith("rewind status 0x19")
 
 
 def test_unload_all_never_picks_a_spool_by_itself_when_active_is_set(conn):
     # [dump] CFS_UNLOAD_ALL uses the active spool, here 4, with the stock order.
-    conn._serial = CaptureSerial(conn, SLOT4_REWIND[:2] + [
-        ('f70105ff1108015a', 'f701030011ca')])
+    conn._serial = CaptureSerial(
+        conn, SLOT4_REWIND[:2] + [("f70105ff1108015a", "f701030011ca")]
+    )
     r = _runner(conn)
-    r.variables['CFS_STATE']['active_spool'] = 4
-    r.run('CFS_UNLOAD_ALL')
+    r.variables["CFS_STATE"]["active_spool"] = 4
+    r.run("CFS_UNLOAD_ALL")
     assert conn._serial.done()
 
 
 def test_reset_cfs_error_sends_idle_when_connected(conn):
     # [dump] 04 00 01, the stock IDLE frame.
-    conn.error_state = 'feed status: reply status 0x0C EXTRUDE_ERR8'
+    conn.error_state = "feed status: reply status 0x0C EXTRUDE_ERR8"
     conn._serial = CaptureSerial(conn, IDLE)
     r = _runner(conn)
-    r.variables['CFS_STATE']['error'] = 'feed_cap'
-    r.run('RESET_CFS_ERROR')
+    r.variables["CFS_STATE"]["error"] = "feed_cap"
+    r.run("RESET_CFS_ERROR")
     assert conn._serial.done()
     assert conn.error_state is None
-    assert r.variables['CFS_STATE']['error'] == ''
+    assert r.variables["CFS_STATE"]["error"] == ""
 
 
 def test_reset_cfs_error_offline_sends_nothing(conn):
     conn._connected = False
-    conn.error_state = 'x'
+    conn.error_state = "x"
     conn._serial = CaptureSerial(conn, [])
     r = _runner(conn)
-    r.run('RESET_CFS_ERROR')
+    r.run("RESET_CFS_ERROR")
     assert conn._serial.writes == []
     assert conn.error_state is None
 
@@ -103,18 +129,19 @@ def test_reset_cfs_error_offline_sends_nothing(conn):
 def test_auto_refill_on_is_the_stock_startup_frame(conn):
     # [dump] Cube capture 21:25:18 `0d 0f 01`.
     conn._serial = CaptureSerial(conn, PRELOAD_OPEN_ALL)
-    _runner(conn).run('CFS_AUTO_REFILL_ON')
+    _runner(conn).run("CFS_AUTO_REFILL_ON")
     assert conn._serial.done()
 
 
 def _trip_after_polls(conn, n):
-    count = {'n': 0}
+    count = {"n": 0}
 
     def on_write(frame):
         if frame == POLL_SLOT4:
-            count['n'] += 1
-            if count['n'] == n:
+            count["n"] += 1
+            if count["n"] == n:
                 conn.sensor.detected = True
+
     return on_write
 
 
@@ -122,56 +149,58 @@ def test_feed_to_sensor_replays_stock_slot4_load(conn):
     # [dump] Cube capture 21:34:24 to 21:34:39: one feed, ended by sub 06.
     conn._serial = CaptureSerial(conn, SLOT4_LOAD, _trip_after_polls(conn, 6))
     r = _runner(conn)
-    r.run('FEED_TO_SENSOR SPOOL=4')
+    r.run("FEED_TO_SENSOR SPOOL=4")
     assert conn._serial.done()
-    assert r.scheduled.get('_CFS_FEED_NEXT')
-    assert r.run_delayed('_CFS_FEED_NEXT')
-    st = r.variables['CFS_STATE']
-    assert st['feed_result'] == 'sensor'
-    assert st['feed_stage'] == ''
-    assert st['active_spool'] == 4
-    assert st['feed_total'] == pytest.approx(2354.64 - 770.06, abs=0.01)
-    assert any('unit not validated' in m for m in r.messages)
+    assert r.scheduled.get("_CFS_FEED_NEXT")
+    assert r.run_delayed("_CFS_FEED_NEXT")
+    st = r.variables["CFS_STATE"]
+    assert st["feed_result"] == "sensor"
+    assert st["feed_stage"] == ""
+    assert st["active_spool"] == 4
+    assert st["feed_total"] == pytest.approx(2354.64 - 770.06, abs=0.01)
+    assert any("unit not validated" in m for m in r.messages)
 
 
 def test_feed_to_sensor_result_when_cap_runs_out(conn):
     # [dump] same frames; CAP 500 is passed at the third poll, the sensor
     # never trips. The feed stops with 04 then 06 and the macro reports 'cap'.
-    script = SLOT4_LOAD[:5] + [('f70106ff10080400ad', None),
-                               ('f70106ff1008060087', None)]
+    script = SLOT4_LOAD[:5] + [
+        ("f70106ff10080400ad", None),
+        ("f70106ff1008060087", None),
+    ]
     conn._serial = CaptureSerial(conn, script)
     r = _runner(conn)
-    with pytest.raises(MacroError, match='cap'):
-        r.run('FEED_TO_SENSOR SPOOL=4 CAP=500')
+    with pytest.raises(MacroError, match="cap"):
+        r.run("FEED_TO_SENSOR SPOOL=4 CAP=500")
     assert conn._serial.done()
     with pytest.raises(MacroError, match="stopped by 'cap'"):
-        r.run_delayed('_CFS_FEED_NEXT')
-    st = r.variables['CFS_STATE']
-    assert st['feed_result'] == 'cap'
-    assert st['error'] == 'feed_cap'
-    assert st['feed_stage'] == ''
+        r.run_delayed("_CFS_FEED_NEXT")
+    st = r.variables["CFS_STATE"]
+    assert st["feed_result"] == "cap"
+    assert st["error"] == "feed_cap"
+    assert st["feed_stage"] == ""
 
 
 def test_feed_next_waits_while_feed_runs(conn):
     r = _runner(conn)
-    r.variables['CFS_STATE']['feed_stage'] = 'run'
+    r.variables["CFS_STATE"]["feed_stage"] = "run"
     conn._feed_active = True
-    r.scheduled['_CFS_FEED_NEXT'] = 0.5
-    r.run_delayed('_CFS_FEED_NEXT')
-    assert r.scheduled['_CFS_FEED_NEXT'] == 0.5
-    assert r.variables['CFS_STATE']['feed_stage'] == 'run'
+    r.scheduled["_CFS_FEED_NEXT"] = 0.5
+    r.run_delayed("_CFS_FEED_NEXT")
+    assert r.scheduled["_CFS_FEED_NEXT"] == 0.5
+    assert r.variables["CFS_STATE"]["feed_stage"] == "run"
 
 
 def test_change_feed_wait_sets_print_mode_after_sensor(conn):
     # [dump] Cube capture 21:34:47.320 `04 08 00` after the slot 4 load.
     conn._serial = CaptureSerial(conn, SLOT4_PRINT_MODE)
     r = _runner(conn)
-    st = r.variables['CFS_STATE']
-    st.update(change_stage='feed_wait', change_spool=4, feed_result='sensor')
-    r.scheduled['_CFS_CHANGE_NEXT'] = 1
-    r.run_delayed('_CFS_CHANGE_NEXT')
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="feed_wait", change_spool=4, feed_result="sensor")
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
     assert conn._serial.done()
-    assert st['change_stage'] == 'purge'
+    assert st["change_stage"] == "purge"
 
 
 def test_change_feed_stage_arms_wait_before_feeding(conn):
@@ -179,57 +208,61 @@ def test_change_feed_stage_arms_wait_before_feeding(conn):
     # so a raising feed cannot leave the change stuck.
     conn._serial = CaptureSerial(conn, SLOT4_LOAD, _trip_after_polls(conn, 6))
     r = _runner(conn)
-    st = r.variables['CFS_STATE']
-    st.update(change_stage='feed', change_spool=4)
-    r.scheduled['_CFS_CHANGE_NEXT'] = 1
-    r.run_delayed('_CFS_CHANGE_NEXT')
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="feed", change_spool=4)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
     assert conn._serial.done()
-    assert st['change_stage'] == 'feed_wait'
-    assert r.scheduled['_CFS_CHANGE_NEXT'] == 1
+    assert st["change_stage"] == "feed_wait"
+    assert r.scheduled["_CFS_CHANGE_NEXT"] == 1
 
 
 # --- [logic] (no capture yet) -------------------------------------------------
 
+
 def test_flush_length_from_volume_and_cap(conn):
     r = _runner(conn, temp=230.0)
-    r.run('CFS_FLUSH VOLUME=200')
-    moves = [m for m in r.other if m.startswith('G1 E')]
+    r.run("CFS_FLUSH VOLUME=200")
+    moves = [m for m in r.other if m.startswith("G1 E")]
     # (108 + 200) / 2.4 = 128.33: 80 first, then one cycle of 48.33.
-    assert moves[0] == 'G1 E80.0 F360.0'
+    assert moves[0] == "G1 E80.0 F360.0"
     assert float(moves[1].split()[1][1:]) == pytest.approx(48.333, abs=0.01)
-    assert moves[-1] == 'G1 E-1.5 F600'
+    assert moves[-1] == "G1 E-1.5 F600"
     r.other.clear()
-    r.run('CFS_FLUSH LEN=5000')
-    total = sum(float(m.split()[1][1:]) for m in r.other
-                if m.startswith('G1 E') and not m.startswith('G1 E-'))
+    r.run("CFS_FLUSH LEN=5000")
+    total = sum(
+        float(m.split()[1][1:])
+        for m in r.other
+        if m.startswith("G1 E") and not m.startswith("G1 E-")
+    )
     assert total == pytest.approx(600.0)
 
 
 def test_flush_and_tip_form_refuse_cold_nozzle(conn):
     r = _runner(conn, temp=25.0)
-    with pytest.raises(MacroError, match='below the purge minimum'):
-        r.run('CFS_FLUSH')
-    with pytest.raises(MacroError, match='below the purge minimum'):
-        r.run('CFS_TIP_FORM')
+    with pytest.raises(MacroError, match="below the purge minimum"):
+        r.run("CFS_FLUSH")
+    with pytest.raises(MacroError, match="below the purge minimum"):
+        r.run("CFS_TIP_FORM")
     assert r.other == []
 
 
 def test_tip_form_moves(conn):
     r = _runner(conn, temp=230.0)
-    r.run('CFS_TIP_FORM')
-    moves = [m for m in r.other if m.startswith('G1 E')]
+    r.run("CFS_TIP_FORM")
+    moves = [m for m in r.other if m.startswith("G1 E")]
     assert len(moves) == 12
     assert sum(float(m.split()[1][1:]) for m in moves) == pytest.approx(-90.5)
-    assert r.other[0] == 'SAVE_GCODE_STATE NAME=CFS_TIP_FORM'
-    assert r.other[-1] == 'RESTORE_GCODE_STATE NAME=CFS_TIP_FORM'
+    assert r.other[0] == "SAVE_GCODE_STATE NAME=CFS_TIP_FORM"
+    assert r.other[-1] == "RESTORE_GCODE_STATE NAME=CFS_TIP_FORM"
 
 
 def test_change_spool_refuses_untaught_positions(conn):
     conn._serial = CaptureSerial(conn, [])
     r = _runner(conn, temp=230.0)
-    r.variables['CFS_STATE']['active_spool'] = 2
-    with pytest.raises(MacroError, match='precut_x is not saved'):
-        r.run('CFS_CHANGE_SPOOL SPOOL=3')
+    r.variables["CFS_STATE"]["active_spool"] = 2
+    with pytest.raises(MacroError, match="precut_x is not saved"):
+        r.run("CFS_CHANGE_SPOOL SPOOL=3")
     assert conn._serial.writes == []
     assert r.other == []
 
@@ -238,26 +271,29 @@ def test_cutter_check_failure_still_returns_head_and_accel(conn):
     # [logic] Klipper renders the whole template first; the error must come
     # from _CFS_FAIL on the last line, so the move back and the accel restore
     # run before it.
-    r = _runner(conn, positions={'precut_x': 38.0, 'precut_y': 230.0,
-                                 'cut_x': 38.0, 'cut_y': 305.5})
-    st = r.variables['CFS_STATE']
+    r = _runner(
+        conn,
+        positions={"precut_x": 38.0, "precut_y": 230.0, "cut_x": 38.0, "cut_y": 305.5},
+    )
+    st = r.variables["CFS_STATE"]
     st.update(cut_pressed=0, cut_saved_accel=5000.0)
-    r.scheduled['_CFS_CUTTER_CHECK_FINISH'] = 0.1
-    with pytest.raises(MacroError, match='NOT pressed'):
-        r.run_delayed('_CFS_CUTTER_CHECK_FINISH')
-    assert 'G1 Y230.0 F12000.0' in r.other
-    assert 'SET_VELOCITY_LIMIT ACCEL=5000.0' in r.other
-    assert st['cut_verified'] is False
+    r.scheduled["_CFS_CUTTER_CHECK_FINISH"] = 0.1
+    with pytest.raises(MacroError, match="NOT pressed"):
+        r.run_delayed("_CFS_CUTTER_CHECK_FINISH")
+    assert "G1 Y230.0 F12000.0" in r.other
+    assert "SET_VELOCITY_LIMIT ACCEL=5000.0" in r.other
+    assert st["cut_verified"] is False
 
 
 def test_change_feed_wait_failure_records_state(conn):
     # [logic] state is written before the error, as above.
     r = _runner(conn)
-    st = r.variables['CFS_STATE']
-    st.update(change_stage='feed_wait', change_spool=3, feed_result='stall',
-              feed_stage='')
-    r.scheduled['_CFS_CHANGE_NEXT'] = 1
-    with pytest.raises(MacroError, match='reason: stall'):
-        r.run_delayed('_CFS_CHANGE_NEXT')
-    assert st['change_stage'] == ''
-    assert st['error'] == 'feed_no_sensor'
+    st = r.variables["CFS_STATE"]
+    st.update(
+        change_stage="feed_wait", change_spool=3, feed_result="stall", feed_stage=""
+    )
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    with pytest.raises(MacroError, match="reason: stall"):
+        r.run_delayed("_CFS_CHANGE_NEXT")
+    assert st["change_stage"] == ""
+    assert st["error"] == "feed_no_sensor"

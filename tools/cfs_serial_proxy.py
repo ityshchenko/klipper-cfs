@@ -26,6 +26,7 @@ Output, written next to --out:
 The local time uses the same format as klippy.log ("2026-11-03 00:00:03,909"),
 so Klipper log lines and dump lines can be matched directly.
 """
+
 import argparse
 import os
 import select
@@ -37,12 +38,14 @@ import time
 import tty
 
 BAUD = termios.B230400
-DIR_TO_CFS = b"<"   # Klipper -> CFS
+DIR_TO_CFS = b"<"  # Klipper -> CFS
 DIR_FROM_CFS = b">"  # CFS -> Klipper
 
 
 def stamp(ts):
-    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) + ",%03d" % int((ts % 1) * 1000)
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) + ",%03d" % int(
+        (ts % 1) * 1000
+    )
 
 
 def set_raw_baud(fd):
@@ -59,7 +62,9 @@ class Recorder:
         self.bin = open(out + ".bin", "ab", buffering=0)
 
     def chunk(self, ts, direction, data):
-        self.txt.write("%s %.6f %s %s\n" % (stamp(ts), ts, direction.decode(), data.hex()))
+        self.txt.write(
+            "%s %.6f %s %s\n" % (stamp(ts), ts, direction.decode(), data.hex())
+        )
         self.bin.write(struct.pack("<dBH", ts, direction[0], len(data)) + data)
 
     def close(self):
@@ -86,8 +91,10 @@ def run(args):
     os.symlink(slave_name, args.virt)
 
     rec = Recorder(args.out)
-    rec.txt.write("# start %s %.6f real=%s virt=%s -> %s\n"
-                  % (stamp(time.time()), time.time(), args.real, args.virt, slave_name))
+    rec.txt.write(
+        "# start %s %.6f real=%s virt=%s -> %s\n"
+        % (stamp(time.time()), time.time(), args.real, args.virt, slave_name)
+    )
 
     stop = [False]
 
@@ -121,8 +128,10 @@ def run(args):
                 try:
                     write_all(master, data)
                 except OSError:
-                    rec.txt.write("%s %.6f DROP no slave open for %d bytes\n"
-                                  % (stamp(ts), ts, len(data)))
+                    rec.txt.write(
+                        "%s %.6f DROP no slave open for %d bytes\n"
+                        % (stamp(ts), ts, len(data))
+                    )
 
     rec.txt.write("# stop %s %.6f\n" % (stamp(time.time()), time.time()))
     rec.close()
@@ -141,16 +150,26 @@ def mark(args):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run the proxy")
-    r.add_argument("--real", required=True, help="real CFS serial device (must not be opened by Klipper)")
+    r.add_argument(
+        "--real",
+        required=True,
+        help="real CFS serial device (must not be opened by Klipper)",
+    )
     r.add_argument("--virt", required=True, help="symlink path Klipper should use")
-    r.add_argument("--out", required=True, help="output path prefix, e.g. /root/cfs-capture/run1")
+    r.add_argument(
+        "--out", required=True, help="output path prefix, e.g. /root/cfs-capture/run1"
+    )
     r.set_defaults(func=run)
 
-    m = sub.add_parser("mark", help="append a timestamped marker line to the running capture")
+    m = sub.add_parser(
+        "mark", help="append a timestamped marker line to the running capture"
+    )
     m.add_argument("text")
     m.add_argument("--out", required=True, help="same prefix as the run command")
     m.set_defaults(func=mark)

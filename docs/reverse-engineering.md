@@ -100,12 +100,12 @@ Command table, with confidence:
 | fn | Request data | Reply data | Meaning (confidence) |
 |---|---|---|---|
 | 0x03 | none | none | Not seen in this capture |
-| 0x04 | `00 01`, `08 00` | none, or 3 bytes | Select spool (medium: first byte is slot index, second looks like mode) |
-| 0x05 | none | `00` | Unknown status read |
-| 0x08 | `01`, `00` | `0f`, `00` | Filament presence bitmask, `0f` = slots 0-3 (medium) |
+| 0x04 | `00 01`, `08 00` | none, or 3 bytes | Box mode: `00 01` = IDLE, `<mask> 00` = PRINT for that slot. Corrected 2026-12-10, see the addendum below (was "select spool") |
+| 0x05 | none | `00` | Buffer state: 0 middle, 1 full, 2 empty. Corrected 2026-12-10 (was "unknown status read") |
+| 0x08 | `01`, `00` | `0f`, `00` | Filament presence bitmask, `0f` = slots 0-3 (medium). Upstream: data `00` = MATERIAL bank, `01` = CONNECTIONS bank |
 | 0x0a | none | `1c 14 00 00` (most), `1c 14 00 02`, `1c 14 08 00` | Box state, 4 bytes. Changes during feed and rewind. Field meanings unknown |
-| 0x0d | `0f 01` | none | Unknown |
-| 0x0f | `01`, `00` | none | Buffer state (low) |
+| 0x0d | `0f 01` | none | Pre-loading `[mask, action]`, action CLOSE 0 / OPEN 1 / RUN 2 / TIGHT 3. Corrected 2026-12-10 (was "unknown") |
+| 0x0f | `01`, `00` | none | Tighten-up enable. Corrected 2026-12-10 (was "buffer state") |
 | 0x10 | `08 <sub> 00` | `00` or float32 BE | Feed / measure. Sub 00 = start, 04 and 06 = no reply, 05 = read length float |
 | 0x11 | `08 00`, `08 01` | none | Rewind (medium) |
 | 0x14 | none | ASCII | Serial number |
@@ -144,3 +144,38 @@ Labels: **[log]** seen in capture, **[inf]** inferred.
 - **[inf] Meaning of 0x0C.** Box-side stop. Not yet known whether it means success (filament reached
   the target) or a fault. The driver still treats it as an error until a physical test shows which.
 - **[log] Rewind status 0x19.** `01 19 11` at 21:37:14 (rewind, no data). Not yet explained.
+
+## Addendum (2026-12-10): codes corrected after the comparison with k1c-cfs-klipper
+
+Source: `tomaspakosta/k1c-cfs-klipper` (`docs/PROTOCOL.md`, `klipper_extra/creality_cfs.py`), checked
+against `dumps/capture-2026-12-08-cube-orca-t-sequence/frames_decoded.txt`. Full comparison in
+`docs/comparison-k1c-cfs-klipper.md`. Labels: **[log]** seen in our capture, **[up]** upstream
+meaning (live or decompiled there, not tested here), **[inf]** inferred.
+
+- **[log] 0x04 `00 01` before every rewind and every retry**, 50 times in the Cube capture. **[log]**
+  `04 08 00` at 21:34:47 right after the slot 4 load ended (`10 08 06 00`, then `05` read `00`).
+  **[up]** SET_BOX_MODE: `[00 01]` = IDLE for all slots, `[mask 00]` = PRINT for one slot. Upstream
+  needed the PRINT frame before slot switching worked, and uses IDLE to clear a latched
+  EXTRUDE_ERR8 and the red LED. The driver used `0x03` for this (unverified). Now `0x04`.
+- **[log] 0x05, no data**, replies `00`, `01`, `02`. **[up]** buffer state 0 middle, 1 full, 2 empty.
+  The driver used `0x0F` and got status 01 live; **[up]** 01 is PARAMS_ERR, because 0x0F wants a byte.
+- **[log] 0x0F `01` / `00`.** **[up]** TIGHTEN_UP_ENABLE.
+- **[log] 0x0D `0F 01`** once at startup. **[up]** SET_PRE_LOADING `[mask, action]`: `0F 01` = OPEN for
+  all four slots. The macro `CFS_AUTO_REFILL_ON` sent this frame under a guessed name.
+- **[log] 0xA2 is sent with status `00`**, not `FF`: `f7010300a2da` (2386 times). The A0 to A3 family
+  uses status 00 (A0 and A1 go to `FE`). The driver sent `FF` and the box still answered. Default is
+  now `00` (`online_check_status`).
+- **[log] `11 00 00`** at 21:33:37 (reply status 00 after 0.46 s). **[up]** retrude check-in with no slot
+  ("trigger BUFFER"); upstream sends it before each pull step of the unload.
+- **[log] Stock retries a 0x0C poll.** At 21:38:30 the reply has status 0x0C with a flat length. Stock
+  sends `10 02 04 00` again at 21:38:36 and keeps polling; the second 0x0C at 21:38:38 is followed by
+  `04 00 01`, rewind `11 02 01` and a fresh feed start. The driver still stops at the first 0x0C.
+- **[log] Feed start can be refused.** 21:40:05 `01 09 10 04` and 21:40:29 `01 08 10 04` (status 0x09
+  and 0x08, data `04`). Stock answered with `04 00 01` and a rewind.
+- **[up] Status names** (codes seen live there): 01 PARAMS_ERR, 02 CRC_ERR, 03 STATE_ERR, 04 LENGTH_ERR,
+  08 EXTRUDE_ERR4, 0C EXTRUDE_ERR8, 0D EXTRUDE_ERR10, 13 RETRUDE_ERR2, 1A RETRUDE_ERR7, 30 UPDATE_STATE.
+  **[inf]** 09 = EXTRUDE_ERR5 and 19 = RETRUDE_ERR6 from the numbering. In the driver as `STATUS_NAMES`.
+- **[up] Not in our captures:** 0x07 connection motor `[0 stop | 1 extrude | 2 retrude]`, 0x15 hardware
+  status, 0x03 remaining length `[slot]`, 0x02 RFID `[slot index]` (indexing unresolved upstream).
+- **[log] Address table.** Stock sends `A3` to addresses 01, 02 and 03 at startup, and `A0` to `FE` with
+  the box UID. Multi-box addressing exists, but this driver talks to one address.

@@ -56,7 +56,9 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 
 - The slot byte is a bitmask (`01 02 04 08` for slots 1-4). The 1-based reading was wrong for slots 3 and 4.
 - Feed: start `10 <mask> 00 00` (reply `00`), poll `10 <mask> 05 00` (reply status + float32 length), stop `10 <mask> 06 00` (no reply).
-- Rewind `11 <mask> <op>`, op 00 and 01 seen. The stop condition is unknown.
+- Rewind `11 <mask> <op>`, op 00 and 01 seen. The stop condition is unknown. Stock sends box mode IDLE `04 00 01` before every rewind.
+- `0x04` is box mode (`00 01` IDLE, `<mask> 00` PRINT), `0x05` is buffer state, `0x0F` is tighten, `0x0D` is pre-loading. The old readings (`0x03`, `0x0F` buffer, `0x40`) were wrong. See `docs/comparison-k1c-cfs-klipper.md`.
+- `A0`-`A3` requests use status `00`, not `FF`.
 - Klipper's `getint` rejects hex literals in `.cfg` files. Write option values in decimal.
 - Typing `G28 XY` (no space) homes all axes, including Z, because Klipper reads `XY` as one parameter. Use `HOME_XY` (`G28 X Y`).
 

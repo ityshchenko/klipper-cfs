@@ -37,6 +37,72 @@ def _decode_float_be(data):
     return struct.unpack('>f', data)[0]
 
 
+# Reply status names. Names without '?' are from tomaspakosta/k1c-cfs-klipper
+# docs/PROTOCOL.md (codes that project saw live). Names with '?' are inferred
+# from the numbering there (EXTRUDE_ERRn = 0x04 + n, RETRUDE_ERRn = 0x11 + n) and
+# are not confirmed. See docs/comparison-k1c-cfs-klipper.md.
+STATUS_NAMES = {
+    0x00: 'OK',
+    0x01: 'PARAMS_ERR',
+    0x02: 'CRC_ERR',
+    0x03: 'STATE_ERR',
+    0x04: 'LENGTH_ERR',
+    0x08: 'EXTRUDE_ERR4',
+    0x09: 'EXTRUDE_ERR5?',
+    0x0C: 'EXTRUDE_ERR8',
+    0x0D: 'EXTRUDE_ERR10',
+    0x12: 'RETRUDE_ERR1?',
+    0x13: 'RETRUDE_ERR2',
+    0x19: 'RETRUDE_ERR6?',
+    0x1A: 'RETRUDE_ERR7',
+    0x30: 'UPDATE_STATE',
+}
+
+
+def status_name(code):
+    """'0x0C EXTRUDE_ERR8' style text for a reply status byte."""
+    return '0x%02X %s' % (code, STATUS_NAMES.get(code, 'unknown'))
+
+
+def split_frames(buf):
+    """Cut complete CFS frames out of a received byte stream.
+
+    Returns (frames, rest, dropped). `rest` is an incomplete frame to keep for
+    the next read. Bytes before an F7 header and frames with a bad CRC are
+    dropped (counted in `dropped`) and the search resyncs on the next F7.
+    Idea from the stream parser in tomaspakosta/k1c-cfs-klipper PR #1.
+    """
+    buf = bytes(buf)
+    frames = []
+    dropped = 0
+    while buf:
+        start = buf.find(b'\xF7')
+        if start < 0:
+            dropped += len(buf)
+            buf = b''
+            break
+        if start:
+            dropped += start
+            buf = buf[start:]
+        if len(buf) < 3:
+            break
+        total = buf[2] + 3
+        if buf[2] < 3:
+            dropped += 1
+            buf = buf[1:]
+            continue
+        if len(buf) < total:
+            break
+        frame = buf[:total]
+        if _crc8(frame[2:-1]) == frame[-1]:
+            frames.append(frame)
+            buf = buf[total:]
+        else:
+            dropped += 1
+            buf = buf[1:]
+    return frames, buf, dropped
+
+
 def run_feed(start, poll, stop, pause, length, interval, stall_polls,
              epsilon, max_time):
     """Drive one CFS feed and return (reason, moved_mm, detail).
@@ -59,7 +125,7 @@ def run_feed(start, poll, stop, pause, length, interval, stall_polls,
         while True:
             status, value = poll()
             if status != 0:
-                return ('status', 0.0, 'reply status 0x%02X' % status)
+                return ('status', 0.0, 'reply status %s' % status_name(status))
             if base is None:
                 base = prev = value
             else:
@@ -133,19 +199,35 @@ class CfsConnection:
                                            minval=0, maxval=0xFF)
         self.online_check_fn = config.getint('online_check_fn', default=0xA2,
                                              minval=0, maxval=0xFF)
+        # The stock host sends the A0-A3 addressing family with status 00
+        # (`f7010300a2da`, capture 2026-12-08). 255 restores the old FF.
+        self.online_check_status = config.getint('online_check_status',
+                                                 default=0x00,
+                                                 minval=0, maxval=0xFF)
         self.filament_sensor_fn = config.getint('filament_sensor_fn',
                                                 default=0x08,
                                                 minval=0, maxval=0xFF)
         self.measuring_wheel_fn = config.getint('measuring_wheel_fn',
                                                 default=0x0E,
                                                 minval=0, maxval=0xFF)
-        self.buffer_state_fn = config.getint('buffer_state_fn', default=0x0F,
+        # 0x05, no data: stock sends `f70103ff0571` after a load (capture
+        # 2026-12-08). 0x0F, used here before, is TIGHTEN_UP_ENABLE.
+        self.buffer_state_fn = config.getint('buffer_state_fn', default=0x05,
                                              minval=0, maxval=0xFF)
+        # 0x0D [mask, action]: stock sends `0d 0f 01` at startup (capture).
         self.set_pre_loading_fn = config.getint('set_pre_loading_fn',
-                                                default=0x40,
+                                                default=0x0D,
                                                 minval=0, maxval=0xFF)
-        self.set_box_mode_fn = config.getint('set_box_mode_fn', default=0x03,
+        # 0x04: stock sends [00 01] (idle) before every rewind and [mask 00]
+        # (print mode for that slot) after a load (capture 2026-12-08).
+        self.set_box_mode_fn = config.getint('set_box_mode_fn', default=0x04,
                                              minval=0, maxval=0xFF)
+        # 0x0F [01|00]: stock sends both (capture). Meaning from k1c-cfs-klipper.
+        self.tighten_fn = config.getint('tighten_fn', default=0x0F,
+                                        minval=0, maxval=0xFF)
+        # 0x07 [action]: not in our captures; from k1c-cfs-klipper (live there).
+        self.conn_motor_fn = config.getint('conn_motor_fn', default=0x07,
+                                           minval=0, maxval=0xFF)
         self.move_distance_fn = config.getint('move_distance_fn', default=0x31,
                                              minval=0, maxval=0xFF)
         # Feed and rewind, confirmed by the 2026-12-08 captures (see
@@ -181,6 +263,18 @@ class CfsConnection:
         self._presence_mask = None
         self._presence_time = None
         self._presence_next = 0.
+        # Last buffer byte from CFS_BUFFER_STATUS (0 middle, 1 full, 2 empty).
+        self._buffer_state = None
+        # Last reply status seen by _query_frame.
+        self._last_status = None
+        # Waits for a reply yield to the reactor in steps of this size, so a
+        # 30 s rewind does not stall Klipper (k1c-cfs-klipper hit a false
+        # verify_heater shutdown from a blocking wait).
+        self.rx_poll_interval = config.getfloat('rx_poll_interval',
+                                                default=0.01, above=0.)
+        # True while a request waits for its reply. The heartbeat skips a
+        # probe then, so it cannot take the reply away from a command.
+        self._bus_busy = False
         for slot in range(1, 5):
             self.printer.add_object(
                 'filament_switch_sensor spool%d' % slot,
@@ -248,6 +342,16 @@ class CfsConnection:
         self.gcode.register_command('CFS_MOVE_DISTANCE',
                                     self.cmd_CFS_MOVE_DISTANCE,
                                     desc=self.cmd_CFS_MOVE_DISTANCE_help)
+        self.gcode.register_command('CFS_CLEAR_BOX_ERROR',
+                                    self.cmd_CFS_CLEAR_BOX_ERROR,
+                                    desc=self.cmd_CFS_CLEAR_BOX_ERROR_help)
+        self.gcode.register_command('CFS_TIGHTEN', self.cmd_CFS_TIGHTEN,
+                                    desc=self.cmd_CFS_TIGHTEN_help)
+        self.gcode.register_command('CFS_CONN_MOTOR', self.cmd_CFS_CONN_MOTOR,
+                                    desc=self.cmd_CFS_CONN_MOTOR_help)
+        self.gcode.register_command('CFS_REWIND_CHECK',
+                                    self.cmd_CFS_REWIND_CHECK,
+                                    desc=self.cmd_CFS_REWIND_CHECK_help)
 
     def _parse_hex(self, hex_str, field_name):
         if not hex_str:
@@ -261,6 +365,9 @@ class CfsConnection:
                     field_name, hex_str))
 
     def _rx_loop(self):
+        # One queue entry per complete frame. A frame split across reads is
+        # joined; several frames in one read are split (split_frames).
+        pending = b''
         while not self._rx_stop.is_set():
             try:
                 if self._serial is None:
@@ -272,7 +379,19 @@ class CfsConnection:
                 break
             if data:
                 self._last_rx = data
-                self._rx_queue.put((self.reactor.monotonic(), data))
+                frames, pending, dropped = split_frames(pending + data)
+                if dropped:
+                    logging.warning('cfs: dropped %d bytes that were not a '
+                                    'valid frame', dropped)
+                now = self.reactor.monotonic()
+                for frame in frames:
+                    self._rx_queue.put((now, frame))
+            elif pending:
+                # A read timed out with half a frame: the rest is not coming.
+                # Dropping it here stops it from swallowing the next reply.
+                logging.warning('cfs: dropped partial frame %s',
+                                _to_hex(pending))
+                pending = b''
         # Reader exited while the port was still in use: the link is dead.
         if not self._rx_stop.is_set():
             self._connected = False
@@ -287,14 +406,47 @@ class CfsConnection:
                 return
 
     def _wait_for_rx(self, deadline):
-        while self.reactor.monotonic() < deadline:
-            timeout = max(0.01, min(0.1, deadline - self.reactor.monotonic()))
+        """Return the next received frame, or None at the deadline.
+
+        Polls the queue and yields to the reactor between polls, so timers
+        (heaters, the MCU link) keep running during a long reply wait.
+        """
+        while True:
             try:
-                _, data = self._rx_queue.get(timeout=timeout)
+                _, data = self._rx_queue.get_nowait()
                 return data
             except Empty:
                 pass
-        return None
+            now = self.reactor.monotonic()
+            if now >= deadline:
+                return None
+            self.reactor.pause(min(deadline, now + self.rx_poll_interval))
+
+    def _wait_for_reply(self, deadline, addr, fn):
+        """Next valid frame from `addr` for `fn`. Late replies to an earlier
+        request are logged and skipped."""
+        while True:
+            rx = self._wait_for_rx(deadline)
+            if rx is None:
+                return None, None
+            try:
+                parsed = self._parse_frame(rx)
+            except Exception as e:
+                logging.warning('cfs: bad frame %s: %s', _to_hex(rx), e)
+                continue
+            if parsed['addr'] == addr and parsed['fn'] == fn:
+                return rx, parsed
+            logging.info('cfs: skipped frame %s while waiting for fn 0x%02X',
+                         _to_hex(rx), fn)
+
+    def _acquire_bus(self):
+        # Gcode commands are serialised by Klipper; only the heartbeat can
+        # overlap a command, and it never waits longer than heartbeat_timeout.
+        deadline = self.reactor.monotonic() + self.heartbeat_timeout + 1.0
+        while self._bus_busy and self.reactor.monotonic() < deadline:
+            self.reactor.pause(self.reactor.monotonic() +
+                               self.rx_poll_interval)
+        self._bus_busy = True
 
     def _require_connected(self, gcmd):
         if not self._connected or self._serial is None:
@@ -329,21 +481,27 @@ class CfsConnection:
             'crc': frame[-1],
         }
 
-    def _query_frame(self, addr, fn, data=b'', wait=True, timeout=None):
-        self._clear_rx_queue()
-        tx = self._build_frame(addr, 0xFF, fn, data)
-        self._serial.write(tx)
-        self._serial.flush()
-        if not wait:
-            return {'tx': tx, 'rx': None, 'parsed': None}
-        if timeout is None:
-            timeout = self.connect_timeout
-        deadline = self.reactor.monotonic() + timeout
-        rx = self._wait_for_rx(deadline)
-        if rx is None:
-            raise self.printer.command_error('cfs response timeout')
-        parsed = self._parse_frame(rx)
-        return {'tx': tx, 'rx': rx, 'parsed': parsed}
+    def _query_frame(self, addr, fn, data=b'', wait=True, timeout=None,
+                     status=0xFF):
+        self._acquire_bus()
+        try:
+            self._clear_rx_queue()
+            tx = self._build_frame(addr, status, fn, data)
+            self._serial.write(tx)
+            self._serial.flush()
+            if not wait:
+                return {'tx': tx, 'rx': None, 'parsed': None}
+            if timeout is None:
+                timeout = self.connect_timeout
+            deadline = self.reactor.monotonic() + timeout
+            rx, parsed = self._wait_for_reply(deadline, addr, fn)
+            if rx is None:
+                raise self.printer.command_error(
+                    'cfs response timeout (fn 0x%02X)' % fn)
+            self._last_status = parsed['status']
+            return {'tx': tx, 'rx': rx, 'parsed': parsed}
+        finally:
+            self._bus_busy = False
 
     def _gcmd_addr(self, gcmd):
         return gcmd.get_int('ADDR', self.default_addr, minval=0x01,
@@ -380,20 +538,26 @@ class CfsConnection:
         self._disconnect()
 
     def _probe(self):
-        """Send one online check and wait briefly. True if the box answered."""
-        self._clear_rx_queue()
-        self._serial.write(self._build_frame(self.default_addr, 0xFF,
-                                             self.online_check_fn))
-        self._serial.flush()
-        deadline = self.reactor.monotonic() + self.heartbeat_timeout
-        rx = self._wait_for_rx(deadline)
-        if rx is None:
-            return False
+        """Send one online check and wait briefly. True if the box answered.
+
+        Returns None (no verdict) when a command is using the bus: that
+        command's reply already shows whether the box is alive.
+        """
+        if self._bus_busy:
+            return None
+        self._bus_busy = True
         try:
-            self._parse_frame(rx)
-        except Exception:
-            return False
-        return True
+            self._clear_rx_queue()
+            self._serial.write(self._build_frame(self.default_addr,
+                                                 self.online_check_status,
+                                                 self.online_check_fn))
+            self._serial.flush()
+            deadline = self.reactor.monotonic() + self.heartbeat_timeout
+            rx, _ = self._wait_for_reply(deadline, self.default_addr,
+                                         self.online_check_fn)
+            return rx is not None
+        finally:
+            self._bus_busy = False
 
     def _heartbeat(self, eventtime):
         """Reactor timer: keep the box awake and detect a dead link."""
@@ -405,7 +569,11 @@ class CfsConnection:
                     self._do_connect()
                     self._heartbeat_misses = 0
                     logging.info('cfs: reconnected')
-            elif self._probe():
+                return eventtime + self.heartbeat_interval
+            alive = self._probe()
+            if alive is None:
+                pass  # a command holds the bus; check again next tick
+            elif alive:
                 self._heartbeat_misses = 0
                 self._maybe_refresh_presence()
             else:
@@ -516,7 +684,7 @@ class CfsConnection:
             logging.warning('cfs: presence read failed: %s', e)
 
     def get_status(self, eventtime=None):
-        """Per-spool presence for printer.creality_cfs.* (like a filament sensor)."""
+        """Link state and per-spool presence for printer.creality_cfs.*"""
         mask = self._presence_mask
         status = {
             'mask': mask,
@@ -524,6 +692,13 @@ class CfsConnection:
                              if mask is not None else '',
             'age': (round(self.reactor.monotonic() - self._presence_time, 1)
                     if self._presence_time is not None else None),
+            'connected': bool(self._connected),
+            'error_state': self.error_state or '',
+            'last_error': self._last_error or '',
+            'heartbeat_misses': self._heartbeat_misses,
+            'buffer_state': self._buffer_state,
+            'last_status': (status_name(self._last_status)
+                            if self._last_status is not None else ''),
         }
         for index in range(4):
             key = 'spool%d_detected' % (index + 1)
@@ -547,6 +722,10 @@ class CfsConnection:
             'last_rx': _to_hex(self._last_rx) if self._last_rx else '',
             'last_error': self._last_error or '',
             'heartbeat_misses': self._heartbeat_misses,
+            'error_state': self.error_state or '',
+            'last_status': (status_name(self._last_status)
+                            if self._last_status is not None else ''),
+            'buffer_state': self._buffer_state,
         }
         gcmd.respond_info('cfs: %s' % (status,))
 
@@ -556,12 +735,17 @@ class CfsConnection:
         payload_hex = gcmd.get('HEX')
         payload = self._parse_hex(payload_hex, 'HEX')
         wait = gcmd.get_int('WAIT', 0, minval=0, maxval=1)
-        self._serial.write(payload)
-        self._serial.flush()
-        if not wait:
-            return
-        deadline = self.reactor.monotonic() + self.connect_timeout
-        rx = self._wait_for_rx(deadline)
+        self._acquire_bus()
+        try:
+            self._clear_rx_queue()
+            self._serial.write(payload)
+            self._serial.flush()
+            if not wait:
+                return
+            deadline = self.reactor.monotonic() + self.connect_timeout
+            rx = self._wait_for_rx(deadline)
+        finally:
+            self._bus_busy = False
         if rx is None:
             raise gcmd.error('cfs response timeout')
         gcmd.respond_info('cfs_rx=%s' % (_to_hex(rx),))
@@ -577,14 +761,19 @@ class CfsConnection:
         data = self._parse_hex(gcmd.get('DATA_HEX', ''), 'DATA_HEX')
         wait = gcmd.get_int('WAIT', 1, minval=0, maxval=1)
         tx = self._build_frame(addr, status, fn, data)
-        self._clear_rx_queue()
-        self._serial.write(tx)
-        self._serial.flush()
-        gcmd.respond_info('cfs_tx=%s' % (_to_hex(tx),))
-        if not wait:
-            return
-        deadline = self.reactor.monotonic() + self.connect_timeout
-        rx = self._wait_for_rx(deadline)
+        # First frame back is shown whatever its fn, for protocol exploration.
+        self._acquire_bus()
+        try:
+            self._clear_rx_queue()
+            self._serial.write(tx)
+            self._serial.flush()
+            gcmd.respond_info('cfs_tx=%s' % (_to_hex(tx),))
+            if not wait:
+                return
+            deadline = self.reactor.monotonic() + self.connect_timeout
+            rx = self._wait_for_rx(deadline)
+        finally:
+            self._bus_busy = False
         if rx is None:
             raise gcmd.error('cfs response timeout')
         parsed = self._parse_frame(rx)
@@ -614,14 +803,14 @@ class CfsConnection:
                                        bytes([mask, 0x00, 0x00]), wait=True,
                                        timeout=self.feed_start_timeout)
             if result['parsed']['status'] != 0:
-                raise gcmd.error('cfs feed start refused: status 0x%02X'
-                                 % result['parsed']['status'])
+                raise gcmd.error('cfs feed start refused: status %s'
+                                 % status_name(result['parsed']['status']))
             # The factory sends sub 04 right after the start reply (capture 2026-12-08).
             result = self._query_frame(addr, self.feed_fn,
                                        bytes([mask, 0x04, 0x00]), wait=True)
             if result['parsed']['status'] != 0:
-                raise gcmd.error('cfs feed sub 04 refused: status 0x%02X'
-                                 % result['parsed']['status'])
+                raise gcmd.error('cfs feed sub 04 refused: status %s'
+                                 % status_name(result['parsed']['status']))
 
         def poll():
             result = self._query_frame(addr, self.feed_fn,
@@ -676,8 +865,9 @@ class CfsConnection:
                                    timeout=self.rewind_timeout)
         status = result['parsed']['status']
         if status != 0:
-            self.error_state = 'rewind status 0x%02X' % status
-            raise gcmd.error('cfs rewind failed: status 0x%02X' % status)
+            self.error_state = 'rewind status %s' % status_name(status)
+            raise gcmd.error('cfs rewind failed: status %s'
+                             % status_name(status))
         gcmd.respond_info('cfs: rewind slot %d op %d ok' % (spool, op))
 
     cmd_CFS_RUNOUT_STATUS_help = 'Query filament sensor/runout state.'
@@ -748,10 +938,12 @@ class CfsConnection:
     def cmd_CFS_ONLINE_CHECK(self, gcmd):
         self._require_connected(gcmd)
         addr = self._gcmd_addr(gcmd)
-        result = self._query_frame(addr, self.online_check_fn, b'', wait=True)
-        gcmd.respond_info('cfs_online tx=%s rx=%s status=%d' % (
+        result = self._query_frame(addr, self.online_check_fn, b'', wait=True,
+                                   status=self.online_check_status)
+        gcmd.respond_info('cfs_online tx=%s rx=%s status=%s uid=%s' % (
             _to_hex(result['tx']), _to_hex(result['rx']),
-            result['parsed']['status']))
+            status_name(result['parsed']['status']),
+            _to_hex(result['parsed']['data'])))
 
     cmd_CFS_FILAMENT_STATUS_help = (
         'Query CFS filament sensor bitmask. Params: [ADDR=<1-255>] '
@@ -787,16 +979,21 @@ class CfsConnection:
         gcmd.respond_info('cfs_measuring_wheel raw=%s distance=%s' % (
             _to_hex(result['rx']), distance))
 
-    cmd_CFS_BUFFER_STATUS_help = 'Query CFS buffer state byte.'
+    cmd_CFS_BUFFER_STATUS_help = (
+        'Query the CFS buffer state (fn 0x05): 0 middle, 1 full, 2 empty.')
     def cmd_CFS_BUFFER_STATUS(self, gcmd):
         self._require_connected(gcmd)
         addr = self._gcmd_addr(gcmd)
         result = self._query_frame(addr, self.buffer_state_fn, b'', wait=True)
         pdata = result['parsed']['data']
+        status = result['parsed']['status']
         state = pdata[0] if pdata else None
+        if status == 0 and state is not None:
+            self._buffer_state = state
         state_names = {0: 'middle', 1: 'full', 2: 'empty'}
-        gcmd.respond_info('cfs_buffer raw=%s state=%s state_name=%s' % (
-            _to_hex(result['rx']), state, state_names.get(state, 'unknown')))
+        gcmd.respond_info('cfs_buffer raw=%s status=%s state=%s state_name=%s'
+                          % (_to_hex(result['rx']), status_name(status), state,
+                             state_names.get(state, 'unknown')))
 
     cmd_CFS_SET_PRE_LOADING_help = (
         'Set CFS pre-loading. Params: ACTION=<CLOSE|OPEN|RUN|TIGHT> '
@@ -811,22 +1008,94 @@ class CfsConnection:
             raise gcmd.error('ACTION must be one of CLOSE, OPEN, RUN, TIGHT')
         mask = self._gcmd_slot_mask(gcmd)
         payload = bytes([mask, action_map[action]])
+        # RUN and TIGHT take about 38 s per slot (k1c-cfs-klipper, untested here).
+        timeout = 45.0 if action in ('RUN', 'TIGHT') else None
         result = self._query_frame(addr, self.set_pre_loading_fn, payload,
-                                   wait=True)
-        gcmd.respond_info('cfs_pre_loading action=%s mask=%d tx=%s rx=%s' % (
-            action, mask, _to_hex(result['tx']), _to_hex(result['rx'])))
+                                   wait=True, timeout=timeout)
+        gcmd.respond_info('cfs_pre_loading action=%s mask=%d status=%s '
+                          'tx=%s rx=%s' % (
+                              action, mask,
+                              status_name(result['parsed']['status']),
+                              _to_hex(result['tx']), _to_hex(result['rx'])))
+
+    def _set_box_mode(self, addr, mask, mode):
+        """fn 0x04. PRINT: [mask 00]. IDLE: [00 01] (all slots)."""
+        payload = bytes([mask, 0x00]) if mode == 'PRINT' else b'\x00\x01'
+        return self._query_frame(addr, self.set_box_mode_fn, payload,
+                                 wait=True)
 
     cmd_CFS_SET_PRINT_MODE_help = (
-        'Set CFS print mode for a spool. Params: SPOOL=<1-4> [ADDR=<1-255>].')
+        'Set the CFS box mode (fn 0x04). MODE=PRINT needs SPOOL=<1-4> or '
+        'MASK, sends [mask 00] (stock sends it after a load). MODE=IDLE sends '
+        '[00 01] (stock sends it before a rewind). [ADDR=<1-255>]')
     def cmd_CFS_SET_PRINT_MODE(self, gcmd):
         self._require_connected(gcmd)
         addr = self._gcmd_addr(gcmd)
-        mask = self._gcmd_slot_mask(gcmd)
-        payload = bytes([mask, 0x00])
-        result = self._query_frame(addr, self.set_box_mode_fn, payload,
+        mode = gcmd.get('MODE', 'PRINT').upper()
+        if mode not in ('PRINT', 'IDLE'):
+            raise gcmd.error('MODE must be PRINT or IDLE')
+        mask = self._gcmd_slot_mask(gcmd) if mode == 'PRINT' else 0
+        result = self._set_box_mode(addr, mask, mode)
+        status = result['parsed']['status']
+        if status != 0:
+            raise gcmd.error('cfs box mode %s refused: status %s'
+                             % (mode, status_name(status)))
+        gcmd.respond_info('cfs_box_mode mode=%s mask=%d tx=%s rx=%s' % (
+            mode, mask, _to_hex(result['tx']), _to_hex(result['rx'])))
+
+    cmd_CFS_CLEAR_BOX_ERROR_help = (
+        'Send box mode IDLE [00 01] to clear an error latched in the box '
+        '(EXTRUDE_ERR8, red LED), then clear the host latch. No motion.')
+    def cmd_CFS_CLEAR_BOX_ERROR(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        result = self._set_box_mode(addr, 0, 'IDLE')
+        status = result['parsed']['status']
+        if status != 0:
+            raise gcmd.error('cfs box idle refused: status %s; host latch '
+                             'kept (%s)' % (status_name(status),
+                                            self.error_state))
+        previous = self.error_state
+        self.error_state = None
+        gcmd.respond_info('cfs: box set idle, error cleared (was: %s)'
+                          % (previous,))
+
+    cmd_CFS_TIGHTEN_help = (
+        'Enable or disable tighten-up (fn 0x0F). ENABLE=<0|1> [ADDR=<1-255>]')
+    def cmd_CFS_TIGHTEN(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        enable = gcmd.get_int('ENABLE', minval=0, maxval=1)
+        result = self._query_frame(addr, self.tighten_fn, bytes([enable]),
                                    wait=True)
-        gcmd.respond_info('cfs_print_mode mask=%d tx=%s rx=%s' % (
-            mask, _to_hex(result['tx']), _to_hex(result['rx'])))
+        gcmd.respond_info('cfs_tighten enable=%d status=%s' % (
+            enable, status_name(result['parsed']['status'])))
+
+    cmd_CFS_CONN_MOTOR_help = (
+        'Connection motor (fn 0x07, not in our captures). '
+        'ACTION=<STOP|EXTRUDE|RETRUDE> [ADDR=<1-255>]')
+    def cmd_CFS_CONN_MOTOR(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        actions = {'STOP': 0x00, 'EXTRUDE': 0x01, 'RETRUDE': 0x02}
+        action = gcmd.get('ACTION', 'STOP').upper()
+        if action not in actions:
+            raise gcmd.error('ACTION must be STOP, EXTRUDE or RETRUDE')
+        result = self._query_frame(addr, self.conn_motor_fn,
+                                   bytes([actions[action]]), wait=True)
+        gcmd.respond_info('cfs_conn_motor action=%s status=%s' % (
+            action, status_name(result['parsed']['status'])))
+
+    cmd_CFS_REWIND_CHECK_help = (
+        'Send the generic rewind check-in 11 00 00 (no slot). Reports the '
+        'status and does not latch an error. [ADDR=<1-255>]')
+    def cmd_CFS_REWIND_CHECK(self, gcmd):
+        self._require_connected(gcmd)
+        addr = self._gcmd_addr(gcmd)
+        result = self._query_frame(addr, self.rewind_fn, b'\x00\x00',
+                                   wait=True)
+        gcmd.respond_info('cfs_rewind_check status=%s' % (
+            status_name(result['parsed']['status']),))
 
     cmd_CFS_MOVE_DISTANCE_help = (
         'Move CFS box feed motor only. Params: DIST=<1-255> '

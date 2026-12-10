@@ -232,7 +232,7 @@ def test_cmd_rewind_error_latches(conn):
     conn._query_frame = lambda addr, fn, data, wait=True, timeout=None: _reply(0x19)
     with pytest.raises(RuntimeError, match='rewind failed'):
         conn.cmd_CFS_REWIND(DummyCmd({'SPOOL': 2, 'OP': 0, 'ADDR': 1}))
-    assert conn.error_state == 'rewind status 0x19'
+    assert conn.error_state.startswith('rewind status 0x19')
 
 
 # --- heartbeat and link loss -----------------------------------------------

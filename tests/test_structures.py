@@ -26,6 +26,11 @@ class DummyReactor:
     def monotonic(self):
         return self.now
 
+    def pause(self, waketime):
+        # Simulated time: a pause moves the clock forward.
+        self.now = max(self.now, waketime)
+        return self.now
+
 
 class DummyGcode:
     def __init__(self):
@@ -211,18 +216,18 @@ def test_cmd_set_pre_loading_uses_slot_mask(conn):
     conn._connected = True
     conn._serial = object()
 
-    def query(addr, fn, data, wait=True):
-        calls.append((addr, fn, data, wait))
+    def query(addr, fn, data, wait=True, timeout=None):
+        calls.append((addr, fn, data, wait, timeout))
         return {
             'tx': b'\xF7',
-            'rx': b'\xF7\x01\x03\x00\x40\x01',
+            'rx': b'\xF7\x01\x03\x00\x0D\x01',
             'parsed': {'status': 0, 'fn': fn, 'data': b''},
         }
 
     conn._query_frame = query
     gcmd = DummyCmd({'SPOOL': 3, 'ACTION': 'RUN', 'ADDR': 1})
     conn.cmd_CFS_SET_PRE_LOADING(gcmd)
-    assert calls == [(1, conn.set_pre_loading_fn, b'\x04\x02', True)]
+    assert calls == [(1, 0x0D, b'\x04\x02', True, 45.0)]
     assert 'cfs_pre_loading' in gcmd.messages[0]
 
 

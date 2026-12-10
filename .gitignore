@@ -173,3 +173,5 @@ cython_debug/
 # PyPI configuration file
 .pypirc
 .idea/
+# Klipper log windows that belong to a capture are kept.
+!dumps/**/*.log

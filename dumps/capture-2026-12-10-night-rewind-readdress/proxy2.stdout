@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/tmp/cfs-deploy/cfs_serial_proxy.py", line 164, in <module>
+    sys.exit(main())
+  File "/tmp/cfs-deploy/cfs_serial_proxy.py", line 159, in main
+    args.func(args)
+  File "/tmp/cfs-deploy/cfs_serial_proxy.py", line 115, in run
+    write_all(real, data)
+  File "/tmp/cfs-deploy/cfs_serial_proxy.py", line 73, in write_all
+    n = os.write(fd, view)
+OSError: [Errno 5] Input/output error

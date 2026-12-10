@@ -1,65 +1,53 @@
-# Communication Dumps for Creality File System (CFS)
+# RS485 captures between the printer and the CFS
 
-This directory contains dumps of the communication between a 3D printer and the Creality File System (CFS). These dumps are useful for understanding the protocol, debugging issues, and developing new features.
+One folder per session. Each folder has a README with what was done, the files and the findings.
+Every fact is labelled [log] (seen in the capture or the Klipper log) or [inf] (inferred).
 
-## Why Dump Communication?
+| Folder | Session |
+|---|---|
+| `capture-2026-12-08-spool1-extrude3x/` | Stock firmware: slot 1 feed three times |
+| `capture-2026-12-08-cube-orca-t-sequence/` | Stock firmware: OrcaSlicer print with T0–T3 tool changes; slot 2 feed failure |
+| `capture-2026-12-10-night-rewind-readdress/` | This driver: slot 1 rewind failure, CFS power reset, box loses its address |
+| `capture-2026-12-10-feed-spools-2-4/` | This driver: feed to the extruder sensor and rewind, slots 2, 3 and 4 |
+| `filament_change_log_single_cfs.txt` | Older stock-firmware Klipper log of a filament change |
 
-Analyzing the communication between the printer and CFS helps:
-- Understand the protocol structure
-- Identify command sequences for different operations
-- Debug communication issues
-- Develop and test new features without hardware
+## How to capture
 
-## How to Dump Communication Between the Printer and the CFS
+Use `tools/cfs_serial_proxy.py` (stdlib only, runs on the printer's Python 3.8). It opens the real
+adapter, makes a pty for Klipper, and writes two files:
+- `<out>.txt`: one line per chunk, `date time epoch dir hex` (`<` host to box, `>` box to host),
+  and `MARK` lines;
+- `<out>.bin`: the raw bytes.
 
-Follow these steps to create your own communication dumps:
+Setup steps: README.md, "Capturing RS485 traffic". In short:
 
-1. **Get root access to the printer**
-   - This is required to access the serial port and modify configuration
+1. Stop Klipper.
+2. Start the proxy with `--real <by-id path> --virt /tmp/cfs_virt --out /usr/data/cfs-capture/<name>`.
+3. Set `serial: /tmp/cfs_virt` in `creality_cfs.cfg`.
+4. Start Klipper.
+5. Add a marker before each step: `cfs_serial_proxy.py mark "<text>" --out <same out>`.
 
-2. **Connect via SSH**
-   - Use `ssh root@<printer-ip-address>` (password depends on your printer model)
+For prints, `tools/add_cfs_markers.py` adds `M118 CFS_MARK` lines to a G-code file. Klipper does
+not log `M118` from a print file, so use the `klippy.log` lines to find the tool changes.
 
-3. **Install interceptty**
-   - [interceptty](https://github.com/geoffmeyers/interceptty) is a tool for intercepting and logging data transmitted via serial ports
-   - For Creality K1, a compiled version can be found [here](https://github.com/ballaswag/k1-discovery/tree/main/bin)
+Do not change the proxy's output format without updating this README and the decoder.
 
-4. **Update the printer configuration**
-   - Edit the box.cfg file
-   - In section `[serial_485]`, replace the path to the device with a virtual port, e.g., `/tmp/ttyV0`
+## How to decode
 
-5. **Start interceptty**
-   - Run: `interceptty -s '230400' -o /root/serial_log.txt /dev/ttyUSB0 /tmp/ttyV0`
-   - Replace `/dev/ttyUSB0` with the actual path from your config
-   - This creates a virtual serial port that logs all communication to serial_log.txt
-
-6. **Restart firmware and Klipper**
-   - This ensures the printer uses the virtual port
-
-7. **Run G-code that interacts with the CFS**
-   - For example, commands to load/unload filament or check filament status
-
-## Understanding the Dump Format
-
-The dump file (serial_log.txt) contains binary data in a human-readable format:
-- Lines starting with `<` indicate data sent from the printer to the CFS
-- Lines starting with `>` indicate data sent from the CFS to the printer
-- Each byte is shown in both hexadecimal and ASCII representation
-
-Example:
-```
-< 0xf7 (�)  # Start of message from printer
-< 0x01 (.)  # Address byte
-< 0x03 (.)  # Length byte
-...
-> 0xf7 (�)  # Start of response from CFS
-> 0x01 (.)  # Address byte
-...
+```sh
+python3 tools/decode_capture.py --marks <name>.txt > frames_decoded.txt
 ```
 
-## Analyzing the Dumps
+Output columns: `time dir addr status fn data crc raw`, plus `float=` for 4-byte `0x10` and `0x0E`
+replies. The decoder joins the chunks and splits frames with the same rules as the driver
+(`split_frames`). Bytes that do not form a frame are printed as `junk`.
 
-To analyze these dumps, you can:
-1. Use the `DataPackage.loads()` method from the `creality_cfs` module to parse the binary data
-2. Look for patterns in command/response sequences
-3. Compare dumps from different operations to understand the protocol
+## Klipper log windows
+
+`klippy_window.log` in each folder is the matching `klippy.log` time range. In the 2026-12-10
+folders it is filtered to gcode, `cfs` and warning/error lines (status queries, stats and config
+dumps removed) to keep the size down.
+
+## Cleaning the printer
+
+The captures are deleted from the printer once they are copied here and their md5 matches.

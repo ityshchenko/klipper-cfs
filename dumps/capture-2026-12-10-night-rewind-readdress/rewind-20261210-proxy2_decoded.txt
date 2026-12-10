@@ -1,0 +1,25 @@
+# Decoded frames from rewind-20261210-proxy2.txt. Columns: local-time dir addr status fn data crc raw
+00:40:13.952 < 01 ff a2 - ok f70103ffa20d
+00:40:17.952 < 01 ff a2 - ok f70103ffa20d
+00:40:21.953 < 01 ff a2 - ok f70103ffa20d
+00:40:29.954 < 01 ff a2 - ok f70103ffa20d
+00:40:33.955 < 01 ff a2 - ok f70103ffa20d
+00:40:37.955 < 01 ff a2 - ok f70103ffa20d
+00:40:44.154 MARK after proxy restart: presence read
+00:40:44.327 < 01 ff 08 00 ok f70104ff0800db
+00:40:47.340 < 01 ff a2 - ok f70103ffa20d
+00:40:51.333 < 01 ff a2 - ok f70103ffa20d
+00:40:51.649 < 01 ff 0a - ok f70103ff0a5c
+00:40:55.333 < 01 ff a2 - ok f70103ffa20d
+00:41:03.334 < 01 ff a2 - ok f70103ffa20d
+00:41:07.335 < 01 ff a2 - ok f70103ffa20d
+00:41:11.336 < 01 ff a2 - ok f70103ffa20d
+00:41:19.338 < 01 ff a2 - ok f70103ffa20d
+00:41:23.338 < 01 ff a2 - ok f70103ffa20d
+00:41:27.339 < 01 ff a2 - ok f70103ffa20d
+00:41:35.340 < 01 ff a2 - ok f70103ffa20d
+00:41:39.341 < 01 ff a2 - ok f70103ffa20d
+00:41:43.342 < 01 ff a2 - ok f70103ffa20d
+00:41:51.343 < 01 ff a2 - ok f70103ffa20d
+00:41:55.344 < 01 ff a2 - ok f70103ffa20d
+00:41:59.345 < 01 ff a2 - ok f70103ffa20d

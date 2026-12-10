@@ -1,61 +1,196 @@
 # Klipper-CFS
 
-A Python module for controlling the Creality File System (CFS) from Klipper firmware.
+A Klipper plugin that drives the Creality File System (CFS) 4-slot filament box over RS485. It
+replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 
 ## Status
 
-**⚠️ WORK IN PROGRESS ⚠️**
+**Work in progress. Not ready for printing.** Tested on one K1 Max with one box.
 
-This project is currently in early development and is not ready for production use. Use at your own risk.
+| Feature | State | Evidence |
+|---|---|---|
+| Frame codec, CRC, addressing (A0–A3), heartbeat | works | captures 2026-12-08 and 2026-12-10 |
+| Spool presence (`08 00`), connections bank (`08 01`), buffer state (`05`), measuring wheel (`0E`) | works, read-only | capture 2026-12-10 |
+| Feed to the extruder sensor (`FEED_TO_SENSOR`) | **works for slots 2, 3 and 4; more testing needed** | `dumps/capture-2026-12-10-feed-spools-2-4/` |
+| Rewind (`_CFS_REWIND_SPOOL`) | **works for slots 2, 3 and 4; more testing needed.** The box ends the rewind by itself; the stop condition is not known | same capture |
+| Feed by length (`CFS_FEED LENGTH=`) | **not validated.** The unit of the box counter is not known. Do not use it for loading | — |
+| Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
+| Cut stroke, heating, purge, full tool change | not tested yet. Next step | — |
+| `PAUSE` / `RESUME` / `CANCEL_PRINT` | broken: the factory macros still call `BOX_*` | `docs/printer-override.md` |
 
-## Description
+Slot 1 on the test box is out of service (hardware fault or clog), so it was not tested.
 
-Klipper-CFS is a module that enables communication and control of the Creality File System (CFS) - a filament management system used in Creality 3D printers. It provides a Python interface to interact with the CFS hardware, allowing for filament management, sensor reading, and motor control.
+## How it works
 
-## Features
+1. **Driver** `extras/creality_cfs.py` (`[creality_cfs]`): RS485 I/O only. A reader thread splits the
+   frames, a heartbeat checks the box every 4 s, and the gcode commands are listed below.
+2. **Macros** `config/cfs_macros.cfg`: tool change, cut, feed-to-sensor, rewind, flush and tip
+   forming. State is kept in `gcode_macro CFS_STATE`.
+3. **Printer integration**: `config/cfs_active.cfg` is included from `printer.cfg` instead of the
+   factory `box.cfg`.
 
-- Communication with CFS via RS485 protocol
-- Parsing and constructing CFS protocol messages
-- Support for various CFS commands and responses
+Protocol notes: `docs/reverse-engineering.md`, `docs/comparison-k1c-cfs-klipper.md`, and `CLAUDE.md`
+("Protocol facts that are easy to get wrong").
 
-## Installation
+## Installation (K1 / K1 Max, root access)
 
-```bash
-# Installation instructions will be added when the project is ready for use
+The printer runs BusyBox with Python 3.8 and dropbear SSH. Use `scp -O`, because there is no `sftp-server`.
+
+1. Back up the printer config:
+   ```sh
+   ssh root@<printer> 'cd /usr/data/printer_data/config && mkdir backup-pre-cfs && cp printer.cfg gcode_macro.cfg box.cfg backup-pre-cfs/'
+   ```
+2. Copy the driver and the configs:
+   ```sh
+   scp -O extras/creality_cfs.py extras/cfs_positions.py root@<printer>:/usr/share/klipper/klippy/extras/
+   scp -O config/*.cfg root@<printer>:/usr/data/printer_data/config/
+   ```
+3. In `printer.cfg`, replace `[include box.cfg]` with `[include cfs_active.cfg]`. Remove a stale
+   `#*# [auto_addr]` block from the SAVE_CONFIG section if there is one. The full list of changes,
+   and how to revert them, is in `docs/printer-override.md`.
+4. Restart Klipper: `/etc/init.d/S55klipper_service restart`. Check `klippy.log` for
+   `Printer is ready` (or `Config error`).
+5. Read-only checks: `CFS_STATUS`, `CFS_ONLINE_CHECK`, `CFS_FILAMENT_STATUS`.
+   - If `CFS_ONLINE_CHECK` gets no answer after a CFS power loss, the box has probably lost its bus
+     address (see Known issues).
+6. Teach the cutter and chute positions once (`CFS_TEACH_POS`, then `SAVE_CONFIG`). See
+   `docs/printer-override.md`.
+
+## Capturing RS485 traffic (proxy)
+
+`tools/cfs_serial_proxy.py` (stdlib only, runs on the printer) sits between Klipper and the
+adapter and logs every byte with timestamps.
+
+```sh
+/etc/init.d/S55klipper_service stop
+mkdir -p /usr/data/cfs-capture && cd /usr/data/cfs-capture      # /tmp is tmpfs
+nohup python3 cfs_serial_proxy.py run \
+    --real /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 \
+    --virt /tmp/cfs_virt --out /usr/data/cfs-capture/cap_NAME > proxy.log 2>&1 &
+# in creality_cfs.cfg on the printer:  serial: /tmp/cfs_virt
+/etc/init.d/S55klipper_service start
+python3 cfs_serial_proxy.py mark "step name" --out /usr/data/cfs-capture/cap_NAME   # markers
 ```
 
-## Usage
+To stop: find the proxy PID with `ps | grep cfs_serial_proxy` (BusyBox has no `pkill`), `kill` it,
+then put `serial:` back to the by-id path and restart Klipper. Decode the capture on the host:
 
-```python
-# Usage examples will be added when the project is ready for use
+```sh
+python3 tools/decode_capture.py --marks cap_NAME.txt > frames_decoded.txt
 ```
 
-## Technical Notes
+Captures and their findings are in `dumps/`, one folder per session (see `dumps/README.md`).
 
-- CFS uses RS485 with 230400 baudrate to communicate with the printer
-- Tested with Creality K1 upgrade kit and Hi schematic
-- The protocol uses a custom binary format with CRC8 checksums
+## Settings (`[creality_cfs]`)
 
-## Development Roadmap
+Klipper's `getint` does not accept hex, so all codes are written in decimal.
 
-- [x] Basic message parsing and construction
-- [x] Get box proper addressing and initialization
-- [ ] Control filament cutter and fix broken macros
-- [ ] Control gears
-- [ ] Control extruder
-- [ ] Get box filament sensor statuses:
-  - [ ] 4x post-gear sensors
-  - [ ] 1x gate sensor
-- [ ] Get hub filament sensor status
-- [ ] Get encoder status
-- [ ] Get humidity
-- [ ] Get temperature
-- [ ] Get RFID data
+| Option | Default | Meaning |
+|---|---|---|
+| `serial` | — | RS485 adapter (by-id path), or `/tmp/cfs_virt` while the proxy runs |
+| `baud` | 230400 | |
+| `timeout` / `connect_timeout` | 0.25 / 3.0 s | Reply wait / connect |
+| `feed_start_timeout` | 6.0 s | The box answers a feed start after about 4.4 s |
+| `rewind_timeout` | 30.0 s | Rewind op 1 takes 17–25 s |
+| `rx_poll_interval` | 0.01 s | Reply waits yield to Klipper in steps of this size |
+| `default_addr` | 1 | Box bus address |
+| `feed_poll_interval` | 2.0 s | Feed counter poll |
+| `feed_stall_polls` / `feed_stall_epsilon` | 2 / 0.5 | Stop after N flat counter polls |
+| `feed_max_time` | 120 s | Feed timeout |
+| `heartbeat_interval` / `heartbeat_timeout` / `heartbeat_misses` | 4.0 / 0.3 / 3 | Online check; reconnect after N misses. Not probed while a feed runs |
+| `online_check_status` | 0 | Request status byte for A2 (stock uses 00) |
+| `presence_interval` | 30 s | Spool presence refresh (0 = off) |
+| `feed_fn`, `rewind_fn`, `filament_sensor_fn`, `set_box_mode_fn`, `buffer_state_fn`, `set_pre_loading_fn`, `tighten_fn` | 16, 17, 8, 4, 5, 13, 15 | Function codes confirmed by capture |
+| `measuring_wheel_fn`, `conn_motor_fn`, `move_distance_fn`, `rfid_*` | 14, 7, 49, 2 | Unverified, for experiments |
+
+## Driver commands
+
+| Command | What it does |
+|---|---|
+| `CFS_STATUS`, `CFS_ONLINE_CHECK`, `CFS_FILAMENT_STATUS [DATA_HEX=01]`, `CFS_PRESENCE`, `CFS_BUFFER_STATUS`, `CFS_MEASURING_WHEEL`, `CFS_RUNOUT_STATUS` | Read-only status |
+| `CFS_FEED SPOOL=n LENGTH= [SENSOR=name]` | Feed. With `SENSOR=` it stops when that `filament_switch_sensor` detects filament. Stops on stall, error status or timeout |
+| `CFS_REWIND SPOOL=n OP=0/1`, `CFS_REWIND_CHECK` | Rewind steps; check-in `11 00 00` |
+| `CFS_SET_PRINT_MODE SPOOL=n` / `MODE=IDLE`, `CFS_CLEAR_BOX_ERROR` | Box mode (`04`). IDLE also clears the red LED |
+| `CFS_SET_PRE_LOADING MASK= ACTION=`, `CFS_TIGHTEN ENABLE=`, `CFS_CONN_MOTOR ACTION=` | Box functions |
+| `CFS_RESET_ERROR` | Clears the driver error latch |
+| `CFS_CONNECT`, `CFS_DISCONNECT`, `CFS_QUERY FN= DATA_HEX=`, `CFS_SEND_HEX` | Low-level, for exploring the protocol |
+
+`printer.creality_cfs` exposes `connected`, `error_state`, `buffer_state`, `feed_active`,
+`last_feed_reason`, `last_feed_length` (unvalidated unit) and `spool1_detected`..`spool4_detected`.
+
+## Macros (`config/cfs_macros.cfg`)
+
+| Macro | What it does |
+|---|---|
+| `T0`..`T3`, `CFS_CHANGE_SPOOL SPOOL=n` | Tool change: cut, rewind the old spool, feed to the sensor, set print mode, purge. Not tested end to end yet |
+| `FEED_TO_SENSOR SPOOL=n [SENSOR=filament_sensor_2] [CAP=2500]` | One feed that stops on the extruder sensor. `CAP` is only a safety limit (the tubes are about 2 m) |
+| `_CFS_REWIND_SPOOL SPOOL=n`, `REWIND_ACTIVE_SPOOL`, `CFS_UNLOAD_ALL` | Rewind: IDLE, then `11 <m> 00`, then `11 <m> 01` |
+| `CFS_CHECK_CUTTER`, `CFS_CUT_FILAMENT` | Cutter bumper check, then the cut stroke (refused until the check passes this boot) |
+| `CFS_TEACH_POS NAME=`, `CFS_SAFE_MOVE`, `HOME_XY` | Positions and safe moves (`HOME_XY` = `G28 X Y`; `G28 XY` homes Z too) |
+| `CFS_FLUSH LEN= / VOLUME=`, `CFS_TIP_FORM` | Purge into the chute, tip forming (off by default) |
+| `RESET_CFS_ERROR`, `CFS_AUTO_REFILL_ON/OFF` | Clear errors (host and box), pre-loading on all slots |
+| `FILAMENT_STEP_CHECK`, `FILAMENT_FEED/EXTRUDE/RETRACT/REWIND` | Manual steps for testing |
+| `START_PRINT` (`config/start_print.cfg`), `END_PRINT` | Print start/end without box calls |
+
+Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
+
+## Known issues
+
+- **The box loses its bus address after a CFS power loss.** It then answers only the A1 broadcast.
+  The stock A0 frame (`f7fe1000a0015c5130031491b0154c303933c1` for this box's UID) assigns address 01
+  again. The driver does not do this yet: send it with `CFS_SEND_HEX`.
+- The box does not answer the heartbeat while the host polls a feed. The driver skips the heartbeat
+  during a feed (fixed 2026-12-10, after the heartbeat had closed the port mid-feed).
+- The factory macros in `gcode_macro.cfg` still call removed `BOX_*` commands.
+
+## Development
+
+```sh
+uv sync --extra dev
+.venv/bin/python -m pytest -q --override-ini="pythonpath=."
+pre-commit run --all-files     # ruff, vermin (Python 3.8)
+```
+
+Tests replay captured frames through a mock serial port. `tests/macro_runner.py` renders the
+`.cfg` macros with Jinja2, as Klipper does, and checks the frames they send against the captures.
+
+## Roadmap
+
+- [x] Frame codec, CRC, box addressing and initialization
+- [x] Heartbeat and reconnect (no probe while a feed runs)
+- [x] Spool presence, connections bank, buffer state, measuring wheel (read-only)
+- [x] Cutter bumper check
+- [x] Feed to the extruder sensor and rewind, slots 2–4 (done; more testing needed: repeated runs, slot 1 after repair)
+- [ ] Cut stroke with filament, heating, purge 20 mm into the chute (next)
+- [ ] Full tool change (PLA slot 2 → PETG slot 4)
+- [ ] Re-assign the box address automatically after a power loss (A1 → A0)
+- [ ] Validate the feed counter unit, so `CFS_FEED LENGTH=` can be used
+- [ ] Rewind stop condition; measuring-wheel handoff
+- [ ] Humidity and temperature, RFID
+- [ ] More than one box
+- [ ] `PAUSE` / `RESUME` / `CANCEL_PRINT` without `BOX_*` calls; pause on runout
+- [ ] Slot 1 hardware repair on the test box
+
+## Acknowledgements
+
+- **Tomas Pakosta**, [k1c-cfs-klipper](https://github.com/tomaspakosta/k1c-cfs-klipper). Their work
+  gave this project:
+  - the meanings of function codes `0x04` (box mode), `0x05` (buffer state), `0x0D` (pre-loading)
+    and `0x0F` (tighten);
+  - the reply status names;
+  - the IDLE mode before a rewind, which clears the red LED;
+  - PRINT mode after a load;
+  - the tip-forming moves and the flush-volume formula;
+  - the warning that Jinja comments inside macros break them.
+
+  Our captures confirm the bytes. The meanings come from their work (see `docs/comparison-k1c-cfs-klipper.md`).
+- **Riccorbypro**, PR #1 to k1c-cfs-klipper (K1 Max), for the non-blocking transport. That PR is the
+  model for this driver's reader thread, which splits frames from the byte stream.
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Contributions are welcome. Please open a pull request.
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
+GNU General Public License v3.0. See [LICENSE](LICENSE).

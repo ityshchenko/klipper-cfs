@@ -1,0 +1,452 @@
+[INFO] 2026-12-10 02:10:02,782 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:10:02,782 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:10:07,078 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:10:11,079 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:10:15,080 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:10:15,081 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:10:18,784 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:10:18,785 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:10:23,081 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:10:27,082 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:10:31,083 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:10:31,084 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:10:34,787 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:10:34,788 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:10:39,084 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:10:43,086 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:10:47,087 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:10:47,088 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:10:50,791 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:10:50,792 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:10:55,089 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:10:59,090 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:11:03,091 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:11:03,092 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:11:06,796 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:11:06,797 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:11:11,092 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:11:15,093 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:11:19,095 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:11:19,097 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:11:22,800 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:11:22,800 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:11:27,097 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:11:31,098 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:11:35,099 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:11:35,100 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:11:38,807 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:11:38,808 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:11:43,099 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:11:47,100 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:11:51,101 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:11:51,102 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:11:54,805 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:11:54,806 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:11:59,103 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:12:03,103 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:12:07,103 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:12:07,105 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:12:10,808 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:12:10,809 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:12:15,105 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:12:19,106 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:12:23,106 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:12:23,107 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:12:26,810 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:12:26,811 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:12:31,107 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:12:35,108 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:12:39,108 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:12:39,109 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:12:42,812 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:12:42,813 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:12:47,109 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:12:51,110 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:12:55,110 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:12:55,111 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:12:58,815 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:12:58,816 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:13:03,111 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:13:07,112 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:13:11,113 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:13:11,114 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:13:14,817 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:13:14,819 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:13:19,114 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:13:23,115 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:13:27,115 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:13:27,116 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:13:30,822 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:13:30,823 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:13:35,116 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:13:39,117 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:13:43,118 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:13:43,119 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:13:46,824 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:13:46,825 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:13:51,120 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:13:55,121 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:13:59,121 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:13:59,122 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:14:02,829 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:14:02,830 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:14:07,123 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:14:11,126 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:14:15,124 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:14:15,125 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:14:18,832 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:14:18,833 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:14:23,125 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:14:27,125 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:14:31,126 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:14:31,127 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:14:34,831 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:14:34,833 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:14:39,128 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:14:43,129 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:14:47,129 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:14:47,129 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:14:50,834 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:14:50,835 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:14:55,131 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:14:59,132 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:15:03,133 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:15:03,134 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:15:06,838 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:15:06,839 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:15:11,135 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:15:15,135 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:15:19,135 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:15:19,136 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:15:22,841 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:15:22,842 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:15:27,136 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:15:31,135 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:15:35,137 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:15:35,138 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:15:38,842 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:15:38,842 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:15:43,137 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:15:47,137 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:15:51,139 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:15:51,140 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:15:54,845 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:15:54,846 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:15:59,141 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:16:03,142 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:16:07,143 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:16:07,144 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:16:10,853 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:16:10,854 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:16:15,145 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:16:19,146 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:16:23,146 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:16:23,147 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:16:26,852 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:16:26,853 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:16:31,148 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:16:35,149 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:16:39,149 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:16:39,150 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:16:42,855 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:16:42,856 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:16:47,152 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:16:51,153 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:16:55,154 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:16:55,155 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:16:58,859 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:16:58,859 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:17:03,156 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:17:07,156 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:17:11,157 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:17:11,159 [root] [creality_cfs:_heartbeat:418] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:17:14,862 [root] [creality_cfs:_do_connect:440] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 02:17:14,863 [root] [creality_cfs:_heartbeat:407] cfs: reconnected
+[WARNING] 2026-12-10 02:17:19,159 [root] [creality_cfs:_heartbeat:413] cfs: heartbeat miss 1 of 3
+[INFO] 2026-12-10 02:17:30,202 [root] [klippy:run:265] Start printer at Thu Dec 10 02:17:30 2026 (1796861850.2 5564.3)
+[INFO] 2026-12-10 02:17:39,203 [root] [serialhdl:connect_uart:186] mcu 'mcu': Starting serial connect
+[INFO] 2026-12-10 02:17:39,463 [root] [serialhdl:_bg_thread:42] mcu 'mcu': current nice = -20
+[INFO] 2026-12-10 02:17:40,383 [root] [serialhdl:connect_uart:186] mcu 'nozzle_mcu': Starting serial connect
+[INFO] 2026-12-10 02:17:40,542 [root] [serialhdl:_bg_thread:42] mcu 'nozzle_mcu': current nice = -20
+[INFO] 2026-12-10 02:17:41,418 [root] [serialhdl:connect_uart:186] mcu 'leveling_mcu': Starting serial connect
+[INFO] 2026-12-10 02:17:41,588 [root] [serialhdl:_bg_thread:42] mcu 'leveling_mcu': current nice = -20
+[INFO] 2026-12-10 02:17:42,444 [root] [serialhdl:connect_pipe:169] mcu 'rpi': Starting connect
+[INFO] 2026-12-10 02:17:42,448 [root] [serialhdl:_bg_thread:42] mcu 'rpi': current nice = -20
+[ERROR] 2026-12-10 02:17:43,211 [root] [klippy:_connect:239] MCU error during connect
+[INFO] 2026-12-10 02:17:43,353 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1985744872
+[INFO] 2026-12-10 02:17:43,354 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1985744872
+[INFO] 2026-12-10 02:17:43,565 [root] [webhooks:_process_request:260] webhooks: method:gcode/firmware_restart,received {},id:863504637
+[INFO] 2026-12-10 02:17:43,570 [root] [webhooks:_process_request:262] webhooks: method:gcode/firmware_restart,finished {},id:863504637
+[ERROR] 2026-12-10 02:17:43,651 [root] [__init__:logging_callback:280] b'Got EOF when reading from device'
+[INFO] 2026-12-10 02:17:48,635 [root] [klippy:run:265] Start printer at Thu Dec 10 02:17:48 2026 (1796861868.6 5582.7)
+[INFO] 2026-12-10 02:17:57,461 [root] [serialhdl:connect_uart:186] mcu 'mcu': Starting serial connect
+[INFO] 2026-12-10 02:17:57,740 [root] [serialhdl:_bg_thread:42] mcu 'mcu': current nice = -20
+[INFO] 2026-12-10 02:18:00,456 [root] [serialhdl:connect_uart:186] mcu 'nozzle_mcu': Starting serial connect
+[INFO] 2026-12-10 02:18:00,613 [root] [serialhdl:_bg_thread:42] mcu 'nozzle_mcu': current nice = -20
+[INFO] 2026-12-10 02:18:01,495 [root] [serialhdl:connect_uart:186] mcu 'leveling_mcu': Starting serial connect
+[INFO] 2026-12-10 02:18:01,662 [root] [serialhdl:_bg_thread:42] mcu 'leveling_mcu': current nice = -20
+[INFO] 2026-12-10 02:18:02,560 [root] [serialhdl:connect_pipe:169] mcu 'rpi': Starting connect
+[INFO] 2026-12-10 02:18:02,565 [root] [serialhdl:_bg_thread:42] mcu 'rpi': current nice = -20
+[INFO] 2026-12-10 02:18:03,317 [root] [serialhdl:handle_output:310] mcu 'mcu': #output: allocMax=3800 usedMax=0
+[INFO] 2026-12-10 02:18:03,350 [root] [serialhdl:handle_output:310] mcu 'nozzle_mcu': #output: allocMax=1800 usedMax=0
+[INFO] 2026-12-10 02:18:03,375 [root] [serialhdl:handle_output:310] mcu 'leveling_mcu': #output: allocMax=1203 usedMax=0
+[INFO] 2026-12-10 02:18:03,393 [root] [serialhdl:handle_output:310] mcu 'rpi': #output: allocMax=4096 usedMax=0
+[INFO] 2026-12-10 02:18:03,402 [root] [creality_cfs:_do_connect:648] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:18:04,077 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1965138608
+[INFO] 2026-12-10 02:18:04,079 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1965138608
+[INFO] 2026-12-10 02:18:04,190 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:884109973
+[WARNING] 2026-12-10 02:18:04,194 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 02:18:04,201 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 02:18:05,366 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:884110315
+[INFO] 2026-12-10 02:18:05,367 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:884110315
+[WARNING] 2026-12-10 02:18:07,705 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:18:11,707 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:18:15,707 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:18:15,708 [root] [creality_cfs:_heartbeat:626] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:18:19,409 [root] [creality_cfs:_do_connect:648] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:18:19,410 [root] [creality_cfs:_heartbeat:611] cfs: reconnected
+[WARNING] 2026-12-10 02:18:23,710 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:18:27,711 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 2 of 3
+[INFO] 2026-12-10 02:18:31,447 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_QUERY FN=161 ADDR=254 STATUS=0 DATA_HEX=FEFE WAIT=1'},id:1926035584
+[WARNING] 2026-12-10 02:18:31,710 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:18:31,712 [root] [creality_cfs:_heartbeat:626] cfs: box stopped answering, reopening port
+[ERROR] 2026-12-10 02:18:31,936 [root] [gcode:_process_commands:216] CommandError cmd:CFS_QUERY FN=161 ADDR=254 STATUS=0 DATA_HEX=FEFE WAIT=1 err:#'NoneType' object has no attribute 'write'#
+[ERROR] 2026-12-10 02:18:31,937 [root] [gcode:_process_commands:221] {"code":"key60", "msg":"Internal error on command:CFS_QUERY", "values": ["CFS_QUERY FN=161 ADDR=254 STATUS=0 DATA_HEX=FEFE WAIT=1"]}
+[WARNING] 2026-12-10 02:18:31,947 [root] [gcode:_respond_error:355] {"code":"key60", "msg":"Internal error on command:CFS_QUERY", "values": ["CFS_QUERY FN=161 ADDR=254 STATUS=0 DATA_HEX=FEFE WAIT=1"]}
+[INFO] 2026-12-10 02:18:35,413 [root] [creality_cfs:_do_connect:648] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:18:35,413 [root] [creality_cfs:_heartbeat:611] cfs: reconnected
+[WARNING] 2026-12-10 02:18:39,714 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:18:43,714 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:18:47,714 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:18:47,715 [root] [creality_cfs:_heartbeat:626] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:18:51,416 [root] [creality_cfs:_do_connect:648] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:18:51,417 [root] [creality_cfs:_heartbeat:611] cfs: reconnected
+[WARNING] 2026-12-10 02:18:55,722 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:18:59,717 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:19:03,718 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:19:03,719 [root] [creality_cfs:_heartbeat:626] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:19:07,420 [root] [creality_cfs:_do_connect:648] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:19:07,421 [root] [creality_cfs:_heartbeat:611] cfs: reconnected
+[WARNING] 2026-12-10 02:19:11,727 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:19:15,722 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:19:19,722 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:19:19,723 [root] [creality_cfs:_heartbeat:626] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:19:23,423 [root] [creality_cfs:_do_connect:648] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:19:23,425 [root] [creality_cfs:_heartbeat:611] cfs: reconnected
+[WARNING] 2026-12-10 02:19:27,731 [root] [creality_cfs:_heartbeat:621] cfs: heartbeat miss 1 of 3
+[INFO] 2026-12-10 02:19:35,965 [root] [klippy:run:265] Start printer at Thu Dec 10 02:19:35 2026 (1796861976.0 5690.1)
+[INFO] 2026-12-10 02:19:45,852 [root] [serialhdl:connect_uart:186] mcu 'mcu': Starting serial connect
+[INFO] 2026-12-10 02:19:46,109 [root] [serialhdl:_bg_thread:42] mcu 'mcu': current nice = -20
+[INFO] 2026-12-10 02:19:47,011 [root] [serialhdl:connect_uart:186] mcu 'nozzle_mcu': Starting serial connect
+[INFO] 2026-12-10 02:19:47,172 [root] [serialhdl:_bg_thread:42] mcu 'nozzle_mcu': current nice = -20
+[INFO] 2026-12-10 02:19:48,035 [root] [serialhdl:connect_uart:186] mcu 'leveling_mcu': Starting serial connect
+[INFO] 2026-12-10 02:19:48,204 [root] [serialhdl:_bg_thread:42] mcu 'leveling_mcu': current nice = -20
+[INFO] 2026-12-10 02:19:49,090 [root] [serialhdl:connect_pipe:169] mcu 'rpi': Starting connect
+[INFO] 2026-12-10 02:19:49,096 [root] [serialhdl:_bg_thread:42] mcu 'rpi': current nice = -20
+[INFO] 2026-12-10 02:19:49,921 [root] [serialhdl:handle_output:310] mcu 'rpi': #output: allocMax=4096 usedMax=0
+[INFO] 2026-12-10 02:19:49,928 [root] [creality_cfs:_do_connect:652] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:19:50,603 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1965138776
+[INFO] 2026-12-10 02:19:50,604 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1965138776
+[INFO] 2026-12-10 02:19:51,243 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:991184461
+[WARNING] 2026-12-10 02:19:51,249 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 02:19:51,257 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 02:19:52,412 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:991184899
+[INFO] 2026-12-10 02:19:52,413 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:991184899
+[INFO] 2026-12-10 02:19:53,866 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_QUERY FN=161 ADDR=254 STATUS=0 DATA_HEX=FEFE WAIT=1'},id:1926036376
+[INFO] 2026-12-10 02:19:53,871 [root] [gcode:respond_info:332] cfs_tx=F7FE0500A1FEFEF8
+[INFO] 2026-12-10 02:19:54,464 [root] [gcode:respond_info:332] cfs_rx=F7FE1100A101005C5130031491B0154C30393325 parsed={'raw': b'\xf7\xfe\x11\x00\xa1\x01\x00\\Q0\x03\x14\x91\xb0\x15L093%', 'addr': 254, 'length': 17, 'status': 0, 'fn': 161, 'data': b'\x01\x00\\Q0\x03\x14\x91\xb0\x15L093', 'crc': 37}
+[WARNING] 2026-12-10 02:19:58,232 [root] [creality_cfs:_heartbeat:625] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:20:02,234 [root] [creality_cfs:_heartbeat:625] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:20:06,236 [root] [creality_cfs:_heartbeat:625] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:20:06,238 [root] [creality_cfs:_heartbeat:630] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 02:20:09,936 [root] [creality_cfs:_do_connect:652] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:20:09,937 [root] [creality_cfs:_heartbeat:615] cfs: reconnected
+[WARNING] 2026-12-10 02:20:14,236 [root] [creality_cfs:_heartbeat:625] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:20:18,237 [root] [creality_cfs:_heartbeat:625] cfs: heartbeat miss 2 of 3
+[INFO] 2026-12-10 02:20:19,184 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SEND_HEX HEX=f7fe1000a0015c5130031491b0154c303933c1 WAIT=0'},id:1926036184
+[INFO] 2026-12-10 02:20:20,279 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_ONLINE_CHECK'},id:1926036376
+[INFO] 2026-12-10 02:20:20,471 [root] [gcode:respond_info:332] cfs_online tx=F7010300A2DA rx=F7011100A201005C5130031491B0154C303933FD status=0x00 OK uid=01005C5130031491B0154C303933
+[INFO] 2026-12-10 02:20:37,018 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_STATUS'},id:1926033688
+[INFO] 2026-12-10 02:20:37,019 [root] [gcode:respond_info:332] cfs: {'name': 'creality_cfs', 'connected': True, 'serial': '/tmp/cfs_virt', 'baud': 230400, 'last_rx': 'F7011100A201005C5130031491B0154C303933FD', 'last_error': '', 'heartbeat_misses': 0, 'error_state': '', 'last_status': '0x00 OK', 'buffer_state': None}
+[INFO] 2026-12-10 02:20:37,121 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926035968
+[INFO] 2026-12-10 02:20:37,255 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:20:37,482 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926034840
+[INFO] 2026-12-10 02:20:37,508 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-10 02:20:37,648 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926034288
+[INFO] 2026-12-10 02:20:37,760 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050019 status=0x00 OK state=0 state_name=middle
+[INFO] 2026-12-10 02:20:37,854 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926036448
+[INFO] 2026-12-10 02:20:38,009 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000E0000000041 distance=0.0
+[INFO] 2026-12-10 02:21:25,951 [root] [klippy:run:265] Start printer at Thu Dec 10 02:21:25 2026 (1796862086.0 5800.1)
+[INFO] 2026-12-10 02:21:35,716 [root] [serialhdl:connect_uart:186] mcu 'mcu': Starting serial connect
+[INFO] 2026-12-10 02:21:35,952 [root] [serialhdl:_bg_thread:42] mcu 'mcu': current nice = -20
+[INFO] 2026-12-10 02:21:36,923 [root] [serialhdl:connect_uart:186] mcu 'nozzle_mcu': Starting serial connect
+[INFO] 2026-12-10 02:21:37,081 [root] [serialhdl:_bg_thread:42] mcu 'nozzle_mcu': current nice = -20
+[INFO] 2026-12-10 02:21:37,965 [root] [serialhdl:connect_uart:186] mcu 'leveling_mcu': Starting serial connect
+[INFO] 2026-12-10 02:21:38,141 [root] [serialhdl:_bg_thread:42] mcu 'leveling_mcu': current nice = -20
+[INFO] 2026-12-10 02:21:39,011 [root] [serialhdl:connect_pipe:169] mcu 'rpi': Starting connect
+[INFO] 2026-12-10 02:21:39,014 [root] [serialhdl:_bg_thread:42] mcu 'rpi': current nice = -20
+[INFO] 2026-12-10 02:21:39,845 [root] [serialhdl:handle_output:310] mcu 'rpi': #output: allocMax=4096 usedMax=0
+[INFO] 2026-12-10 02:21:39,854 [root] [creality_cfs:_do_connect:652] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:21:40,729 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_PRESENCE'},id:1926035920
+[INFO] 2026-12-10 02:21:40,873 [root] [gcode:respond_info:332] cfs_presence: mask 0x0F loaded 1,2,3,4
+[INFO] 2026-12-10 02:21:40,925 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1965138776
+[INFO] 2026-12-10 02:21:40,926 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1965138776
+[INFO] 2026-12-10 02:21:41,312 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:101221919
+[WARNING] 2026-12-10 02:21:41,320 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 02:21:41,330 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 02:21:42,489 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:101222184
+[INFO] 2026-12-10 02:21:42,490 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:101222184
+[INFO] 2026-12-10 02:21:52,791 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_CLEAR_BOX_ERROR'},id:1926035608
+[INFO] 2026-12-10 02:21:52,903 [root] [gcode:respond_info:332] cfs: box set idle, error cleared (was: None)
+[INFO] 2026-12-10 02:25:29,867 [root] [klippy:run:265] Start printer at Thu Dec 10 02:25:29 2026 (1796862329.9 6044.0)
+[INFO] 2026-12-10 02:25:39,499 [root] [serialhdl:connect_uart:186] mcu 'mcu': Starting serial connect
+[INFO] 2026-12-10 02:25:39,749 [root] [serialhdl:_bg_thread:42] mcu 'mcu': current nice = -20
+[INFO] 2026-12-10 02:25:40,678 [root] [serialhdl:connect_uart:186] mcu 'nozzle_mcu': Starting serial connect
+[INFO] 2026-12-10 02:25:40,838 [root] [serialhdl:_bg_thread:42] mcu 'nozzle_mcu': current nice = -20
+[INFO] 2026-12-10 02:25:41,720 [root] [serialhdl:connect_uart:186] mcu 'leveling_mcu': Starting serial connect
+[INFO] 2026-12-10 02:25:41,888 [root] [serialhdl:_bg_thread:42] mcu 'leveling_mcu': current nice = -20
+[INFO] 2026-12-10 02:25:42,767 [root] [serialhdl:connect_pipe:169] mcu 'rpi': Starting connect
+[INFO] 2026-12-10 02:25:42,776 [root] [serialhdl:_bg_thread:42] mcu 'rpi': current nice = -20
+[INFO] 2026-12-10 02:25:43,586 [root] [serialhdl:handle_output:310] mcu 'rpi': #output: allocMax=4096 usedMax=0
+[INFO] 2026-12-10 02:25:43,594 [root] [creality_cfs:_do_connect:715] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:25:44,413 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1985742832
+[INFO] 2026-12-10 02:25:44,414 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1985742832
+[INFO] 2026-12-10 02:25:45,144 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_PRESENCE'},id:1926037288
+[INFO] 2026-12-10 02:25:45,182 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:345068526
+[INFO] 2026-12-10 02:25:45,356 [root] [gcode:respond_info:332] cfs_presence: mask 0x0F loaded 1,2,3,4
+[WARNING] 2026-12-10 02:25:45,366 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 02:25:45,377 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 02:25:46,286 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:345069025
+[INFO] 2026-12-10 02:25:46,288 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:345069025
+[INFO] 2026-12-10 02:28:05,461 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FEED_TO_SENSOR SPOOL=2 SENSOR=filament_sensor_2 CAP=2500'},id:1926034960
+[INFO] 2026-12-10 02:28:05,470 [root] [gcode:respond_info:332] Active spool: 2
+[WARNING] 2026-12-10 02:28:11,927 [root] [creality_cfs:_heartbeat:683] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 02:28:15,936 [root] [creality_cfs:_heartbeat:683] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 02:28:19,930 [root] [creality_cfs:_heartbeat:683] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 02:28:19,931 [root] [creality_cfs:_heartbeat:690] cfs: box stopped answering, reopening port
+[WARNING] 2026-12-10 02:28:20,548 [root] [gcode:_respond_error:355] cfs is not connected
+[WARNING] 2026-12-10 02:28:20,550 [root] [gcode:_respond_error:355] cfs is not connected
+[ERROR] 2026-12-10 02:28:20,591 [root] [gcode_macro:render:72] {"code":"key165", "msg": "Error evaluating 'gcode_macro _CFS_FAIL:gcode': gcode.CommandError: FEED_TO_SENSOR: spool 2 stopped by 'exception' before filament_sensor_2. Driver error: feed exception: cfs is not connected. Check the path, then RESET_CFS_ERROR.
+[WARNING] 2026-12-10 02:28:20,609 [root] [gcode:_respond_error:355] {"code":"key165", "msg": "Error evaluating 'gcode_macro _CFS_FAIL:gcode': gcode.CommandError: FEED_TO_SENSOR: spool 2 stopped by 'exception' before filament_sensor_2. Driver error: feed exception: cfs is not connected. Check the path, then RESET_CFS_ERROR.
+[ERROR] 2026-12-10 02:28:20,615 [root] [delayed_gcode:_gcode_timer_event:36] Script running error
+[INFO] 2026-12-10 02:28:23,631 [root] [creality_cfs:_do_connect:715] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:28:23,632 [root] [creality_cfs:_heartbeat:673] cfs: reconnected
+[INFO] 2026-12-10 02:28:43,917 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_QUERY FN=16 DATA_HEX=020600 WAIT=1'},id:1926034408
+[INFO] 2026-12-10 02:28:43,922 [root] [gcode:respond_info:332] cfs_tx=F70106FF1002060000
+[INFO] 2026-12-10 02:28:44,185 [root] [gcode:respond_info:332] cfs_rx=F701030010CD parsed={'raw': b'\xf7\x01\x03\x00\x10\xcd', 'addr': 1, 'length': 3, 'status': 0, 'fn': 16, 'data': b'', 'crc': 205}
+[INFO] 2026-12-10 02:30:20,624 [root] [klippy:run:265] Start printer at Thu Dec 10 02:30:20 2026 (1796862620.6 6334.7)
+[INFO] 2026-12-10 02:30:30,520 [root] [serialhdl:connect_uart:186] mcu 'mcu': Starting serial connect
+[INFO] 2026-12-10 02:30:30,777 [root] [serialhdl:_bg_thread:42] mcu 'mcu': current nice = -20
+[INFO] 2026-12-10 02:30:31,707 [root] [serialhdl:connect_uart:186] mcu 'nozzle_mcu': Starting serial connect
+[INFO] 2026-12-10 02:30:31,867 [root] [serialhdl:_bg_thread:42] mcu 'nozzle_mcu': current nice = -20
+[INFO] 2026-12-10 02:30:32,748 [root] [serialhdl:connect_uart:186] mcu 'leveling_mcu': Starting serial connect
+[INFO] 2026-12-10 02:30:32,921 [root] [serialhdl:_bg_thread:42] mcu 'leveling_mcu': current nice = -20
+[INFO] 2026-12-10 02:30:33,809 [root] [serialhdl:connect_pipe:169] mcu 'rpi': Starting connect
+[INFO] 2026-12-10 02:30:33,812 [root] [serialhdl:_bg_thread:42] mcu 'rpi': current nice = -20
+[INFO] 2026-12-10 02:30:34,605 [root] [serialhdl:handle_output:310] mcu 'rpi': #output: allocMax=4096 usedMax=0
+[INFO] 2026-12-10 02:30:34,620 [root] [creality_cfs:_do_connect:722] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:30:35,282 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1965138776
+[INFO] 2026-12-10 02:30:35,283 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1965138776
+[INFO] 2026-12-10 02:30:35,718 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:635626582
+[WARNING] 2026-12-10 02:30:35,725 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 02:30:35,734 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 02:30:36,853 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:635626953
+[INFO] 2026-12-10 02:30:36,854 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:635626953
+[INFO] 2026-12-10 02:30:55,790 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926035104
+[INFO] 2026-12-10 02:30:55,944 [root] [gcode:respond_info:332] cfs_buffer raw=F701040005011E status=0x00 OK state=1 state_name=full
+[INFO] 2026-12-10 02:30:56,137 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926037360
+[INFO] 2026-12-10 02:30:56,196 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000EC506385901 distance=-2147.521728515625
+[INFO] 2026-12-10 02:30:56,289 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926034912
+[INFO] 2026-12-10 02:30:56,445 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:30:56,548 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926036880
+[INFO] 2026-12-10 02:30:56,693 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000802FE', 'status_code': 0, 'data_hex': '02', 'material_bitmask': 2, 'loaded_spools': '2'}
+[INFO] 2026-12-10 02:31:13,826 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': '_CFS_REWIND_SPOOL SPOOL=2'},id:1926034960
+[INFO] 2026-12-10 02:31:13,984 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-10 02:31:15,237 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 0 ok
+[INFO] 2026-12-10 02:31:33,528 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 1 ok
+[INFO] 2026-12-10 02:31:44,793 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926036064
+[INFO] 2026-12-10 02:31:44,806 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050217 status=0x00 OK state=2 state_name=empty
+[INFO] 2026-12-10 02:31:44,939 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926036856
+[INFO] 2026-12-10 02:31:45,064 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000E3F7278F64D distance=0.9471582174301147
+[INFO] 2026-12-10 02:31:45,193 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926034816
+[INFO] 2026-12-10 02:31:45,317 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:31:45,480 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926034384
+[INFO] 2026-12-10 02:31:45,564 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-10 02:35:05,541 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FEED_TO_SENSOR SPOOL=2 SENSOR=filament_sensor_2 CAP=2500'},id:1926034672
+[INFO] 2026-12-10 02:35:05,546 [root] [gcode:respond_info:332] Active spool: 2
+[INFO] 2026-12-10 02:35:20,764 [root] [gcode:respond_info:332] cfs: feed slot 2 ended by sensor, counter moved 1400.08 (unit not validated)
+[INFO] 2026-12-10 02:35:20,777 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 2 reached filament_sensor_2. Box counter moved 1400.08 (unit not validated).
+[INFO] 2026-12-10 02:35:47,181 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926036232
+[INFO] 2026-12-10 02:35:47,285 [root] [gcode:respond_info:332] cfs_buffer raw=F701040005011E status=0x00 OK state=1 state_name=full
+[INFO] 2026-12-10 02:35:47,654 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926034480
+[INFO] 2026-12-10 02:35:47,788 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000EC50568A643 distance=-2134.54052734375
+[INFO] 2026-12-10 02:35:47,908 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926033952
+[INFO] 2026-12-10 02:35:48,038 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:35:48,217 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926033736
+[INFO] 2026-12-10 02:35:48,287 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000802FE', 'status_code': 0, 'data_hex': '02', 'material_bitmask': 2, 'loaded_spools': '2'}
+[INFO] 2026-12-10 02:35:48,379 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SET_PRINT_MODE SPOOL=2'},id:1926035248
+[INFO] 2026-12-10 02:35:48,544 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=2 tx=F70105FF040200BD rx=F701030004A1
+[INFO] 2026-12-10 02:36:05,022 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': '_CFS_REWIND_SPOOL SPOOL=2'},id:1926034696
+[INFO] 2026-12-10 02:36:05,091 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-10 02:36:06,093 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 0 ok
+[INFO] 2026-12-10 02:36:24,396 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 1 ok
+[INFO] 2026-12-10 02:36:26,193 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926034720
+[INFO] 2026-12-10 02:36:26,395 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050217 status=0x00 OK state=2 state_name=empty
+[INFO] 2026-12-10 02:36:26,495 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926034528
+[INFO] 2026-12-10 02:36:26,650 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000E3F77EC71A4 distance=0.9684515595436096
+[INFO] 2026-12-10 02:36:26,753 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926036136
+[INFO] 2026-12-10 02:36:26,900 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:36:27,010 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926035824
+[INFO] 2026-12-10 02:36:27,151 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-10 02:36:47,205 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FEED_TO_SENSOR SPOOL=3 SENSOR=filament_sensor_2 CAP=2500'},id:1926034672
+[INFO] 2026-12-10 02:36:47,214 [root] [gcode:respond_info:332] Active spool: 3
+[INFO] 2026-12-10 02:37:02,531 [root] [gcode:respond_info:332] cfs: feed slot 3 ended by sensor, counter moved 1380.91 (unit not validated)
+[INFO] 2026-12-10 02:37:02,542 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 3 reached filament_sensor_2. Box counter moved 1380.91 (unit not validated).
+[INFO] 2026-12-10 02:37:12,354 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926035392
+[INFO] 2026-12-10 02:37:12,547 [root] [gcode:respond_info:332] cfs_buffer raw=F701040005011E status=0x00 OK state=1 state_name=full
+[INFO] 2026-12-10 02:37:12,631 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926035800
+[INFO] 2026-12-10 02:37:12,797 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000EC505AB4912 distance=-2138.705322265625
+[INFO] 2026-12-10 02:37:12,885 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926035296
+[INFO] 2026-12-10 02:37:13,046 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:37:13,268 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926035392
+[INFO] 2026-12-10 02:37:13,298 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000804EC', 'status_code': 0, 'data_hex': '04', 'material_bitmask': 4, 'loaded_spools': '3'}
+[INFO] 2026-12-10 02:37:13,405 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SET_PRINT_MODE SPOOL=3'},id:1926035848
+[INFO] 2026-12-10 02:37:13,547 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=4 tx=F70105FF040400C3 rx=F701030004A1
+[INFO] 2026-12-10 02:37:31,310 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': '_CFS_REWIND_SPOOL SPOOL=3'},id:1926034624
+[INFO] 2026-12-10 02:37:31,364 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-10 02:37:32,367 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 0 ok
+[INFO] 2026-12-10 02:37:57,429 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 1 ok
+[INFO] 2026-12-10 02:37:58,886 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926034624
+[INFO] 2026-12-10 02:37:59,435 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050217 status=0x00 OK state=2 state_name=empty
+[INFO] 2026-12-10 02:37:59,575 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926033952
+[INFO] 2026-12-10 02:37:59,686 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000E3F6E6F4630 distance=0.9313853979110718
+[INFO] 2026-12-10 02:37:59,815 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926035608
+[INFO] 2026-12-10 02:37:59,944 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:38:00,036 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926035560
+[INFO] 2026-12-10 02:38:00,188 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-10 02:38:10,132 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FEED_TO_SENSOR SPOOL=4 SENSOR=filament_sensor_2 CAP=2500'},id:1926033952
+[INFO] 2026-12-10 02:38:10,138 [root] [gcode:respond_info:332] Active spool: 4
+[INFO] 2026-12-10 02:38:25,483 [root] [gcode:respond_info:332] cfs: feed slot 4 ended by sensor, counter moved 1413.57 (unit not validated)
+[INFO] 2026-12-10 02:38:25,494 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 4 reached filament_sensor_2. Box counter moved 1413.57 (unit not validated).
+[INFO] 2026-12-10 02:38:28,099 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926034768
+[INFO] 2026-12-10 02:38:28,275 [root] [gcode:respond_info:332] cfs_buffer raw=F701040005011E status=0x00 OK state=1 state_name=full
+[INFO] 2026-12-10 02:38:28,614 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926034552
+[INFO] 2026-12-10 02:38:28,773 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000EC507C26053 distance=-2172.1484375
+[INFO] 2026-12-10 02:38:28,932 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926033520
+[INFO] 2026-12-10 02:38:29,024 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:38:29,205 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926035392
+[INFO] 2026-12-10 02:38:29,275 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000808C8', 'status_code': 0, 'data_hex': '08', 'material_bitmask': 8, 'loaded_spools': '4'}
+[INFO] 2026-12-10 02:38:29,409 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SET_PRINT_MODE SPOOL=4'},id:1926034960
+[INFO] 2026-12-10 02:38:29,528 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=8 tx=F70105FF0408003F rx=F701030004A1
+[INFO] 2026-12-10 02:38:40,736 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': '_CFS_REWIND_SPOOL SPOOL=4'},id:1926036208
+[INFO] 2026-12-10 02:38:40,814 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-10 02:38:41,816 [root] [gcode:respond_info:332] cfs: rewind slot 4 op 0 ok
+[INFO] 2026-12-10 02:38:59,361 [root] [gcode:respond_info:332] cfs: rewind slot 4 op 1 ok
+[INFO] 2026-12-10 02:39:00,754 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926034336
+[INFO] 2026-12-10 02:39:00,873 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050217 status=0x00 OK state=2 state_name=empty
+[INFO] 2026-12-10 02:39:00,952 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926035848
+[INFO] 2026-12-10 02:39:01,117 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000E418ADECA54 distance=17.358783721923828
+[INFO] 2026-12-10 02:39:01,226 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926034336
+[INFO] 2026-12-10 02:39:01,366 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 02:39:01,470 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926034672
+[INFO] 2026-12-10 02:39:01,620 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}

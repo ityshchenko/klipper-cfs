@@ -1,4 +1,4 @@
-# Printer override (test setup, 2026-12-08)
+# Printer override (test setup, 2026-12-08, updated 2026-12-10)
 
 What is running on the K1 Max now, and how to get back to the factory setup.
 
@@ -33,11 +33,11 @@ directory and are not loaded.
   variable. They fail if used.
 - `CFS_CUT_FILAMENT` raises an error until the cut stroke is verified (see `docs/cut-sequence.md`).
   Any tool change after the first one stops there, by design.
-- `FEED_ACTIVE_SPOOL` defaults to 1300 mm. The first load (`T0` right after `START_PRINT`)
-  feeds that whole length with the nozzle hot. Nothing stops the feed when the filament reaches
-  the extruder, so this default must not be used until a load stop condition is captured.
-- Rewind has no end condition. `REWIND_ACTIVE_SPOOL` sends OP 0 and OP 1 and does not check the
-  slot sensors.
+- `FEED_ACTIVE_SPOOL` feeds by length (default `CFS_STATE.feed_length`). The box counter unit is
+  not validated, so do not load with it. Loads use `FEED_TO_SENSOR`, which stops on
+  `filament_sensor_2` (tested on slots 2 to 4, 2026-12-10).
+- Rewind: the box ends op 1 by itself (17 to 25 s). `_CFS_REWIND_SPOOL` does not check the
+  sensors afterwards. `CFS_FILAMENT_STATUS DATA_HEX=01` reading `00` shows the shared path is clear.
 
 ## How to revert
 
@@ -118,3 +118,20 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 ## CFS_UNLOAD_ALL (force rewind of one spool)
 
 `CFS_UNLOAD_ALL` rewinds one spool (OP 0, then OP 1). It is the active spool (`CFS_STATE active_spool`), or the lowest spool the box reports present if none is set. It no longer rewinds all four, since empty slots and a failed rewind stopped the old chain. After a restart `active_spool` is 0, so run `CFS_PRESENCE` and check the spool before running it.
+
+## Deploy 2026-12-10 (capture mode)
+
+- Backup before the deploy: `/usr/data/printer_data/config/backup-pre-cfs-20261210_0220/` (all
+  CFS `.cfg` files, `printer.cfg`, the driver, `cfs_positions.py`).
+- Driver bf6cb3a and `config/*.cfg` from this repo.
+- **Capture mode is on:** the printer's `creality_cfs.cfg` has `serial: /tmp/cfs_virt`, and
+  `tools/cfs_serial_proxy.py` runs from `/usr/data/cfs-capture/`. Klipper does not connect to the box if
+  the proxy is not running. To leave capture mode:
+
+  ```sh
+  ps | grep cfs_serial_proxy      # then kill <pid>; BusyBox has no pkill
+  sed -i 's#^serial: /tmp/cfs_virt#serial: /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0#' \
+      /usr/data/printer_data/config/creality_cfs.cfg
+  /etc/init.d/S55klipper_service restart
+  ```
+- Revert to the 2026-12-08 setup: copy the files back from the backup directory and restart Klipper.

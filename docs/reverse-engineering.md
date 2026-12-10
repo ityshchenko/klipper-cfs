@@ -179,3 +179,19 @@ meaning (live or decompiled there, not tested here), **[inf]** inferred.
   status, 0x03 remaining length `[slot]`, 0x02 RFID `[slot index]` (indexing unresolved upstream).
 - **[log] Address table.** Stock sends `A3` to addresses 01, 02 and 03 at startup, and `A0` to `FE` with
   the box UID. Multi-box addressing exists, but this driver talks to one address.
+
+## Addendum (2026-12-10): live feed and rewind with this driver
+
+Evidence: `dumps/capture-2026-12-10-feed-spools-2-4/` and `dumps/capture-2026-12-10-night-rewind-readdress/`.
+
+- [log] The feed stop `10 <m> 06 00` gets a reply `f701030010cd` (status 00, no data), here and in
+  the stock capture (21:34:39.924). The earlier note "no reply" was wrong.
+- [log] The box does not answer A2 while the host polls a feed (three misses in a row at 02:28).
+- [log] `08 01` (connections bank) reads the slot mask after a load and `00` after a rewind.
+  [inf] It shows which slot's filament is in the shared path.
+- [log] `08` with no data byte replies PARAMS_ERR (`0x01`).
+- [log] Rewind op 1 replies after 17.3 to 24.9 s. The box ends it without a host stop.
+- [log] After a CFS power reset the box no longer answers at address 01. It answers the A1
+  broadcast, and the stock A0 frame gives it address 01 again.
+- [log] `0x0A` replies carry status `0x13` after a failed rewind until the power reset
+  (`1b1b0000` before the failure, `1b18 0004` after it). Field meanings still unknown.

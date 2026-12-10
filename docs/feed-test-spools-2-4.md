@@ -83,3 +83,21 @@ Either way: `RESET_CFS_ERROR`, record, stop.
    `dumps/capture-2026-12-10-feed-spools-2-4/`, then decode:
    `python3 tools/decode_capture.py --marks cap_feed_spools234.txt > frames_decoded.txt`.
 3. Put `serial:` back to the by-id path on the printer and restart Klipper without the proxy.
+
+## Results (2026-12-10, 02:28 to 02:39)
+
+**Done for slots 2, 3 and 4. More testing is needed** (repeated runs, slot 1 after repair, a
+hot nozzle). Capture and full table: `dumps/capture-2026-12-10-feed-spools-2-4/`.
+
+| Spool | Reason | Counter moved (unvalidated) | Rewind op 1 | After rewind |
+|---|---|---|---|---|
+| 2 (run 1) | port lost mid-feed, stop sent by hand 24 s late | — | 18.1 s | sensor clear, bank 01 `00` |
+| 2 (run 2) | `sensor` | 1400.08 | 18.2 s | sensor clear, bank 01 `00` |
+| 3 | `sensor` | 1380.91 | 24.9 s | sensor clear, bank 01 `00` |
+| 4 | `sensor` | 1413.57 | 17.3 s | sensor clear, bank 01 `00`, wheel +17.4 |
+
+Run 1 failed because the box does not answer the heartbeat while the host polls a feed. After
+three misses the driver closed the port and could not send the stop. Fixed in bf6cb3a (no heartbeat
+during a feed). Runs 2 to 4 used the fixed driver.
+
+Next test: cut, heat and purge with slot 2 (PLA, 200 °C), then a change to slot 4 (PETG, 240 °C).

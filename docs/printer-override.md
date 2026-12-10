@@ -140,8 +140,9 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 
 - Capture mode is **off**: `serial:` is the by-id path again, the proxy is stopped, and
   `/usr/data/cfs-capture/` holds only `cfs_serial_proxy.py`. The captures are in `dumps/`.
-- Deployed: the driver and `cfs_macros.cfg` from the commit that added `path_spool` and the purge dwell
-  (see `git log`). Klipper ready, box connected.
+- Deployed: the driver and `cfs_macros.cfg` from commit `4205083` (`path_spool`, purge dwell). The
+  `CFS_RUNOUT_STATUS` bank-byte fix (merge `4c653ef`) is not on the printer yet. Klipper ready, box
+  connected.
 - Spool 4 (PETG) is loaded in the toolhead, box in PRINT mode for slot 4, the connections bank reads `08`.
 - `[cfs_positions]`: PRECUT 38/230, CUT 38/306, PRECHUTE 185/292.5, CHUTE 185/305.5.
 

@@ -182,19 +182,20 @@ Tests replay captured frames through a mock serial port. `tests/macro_runner.py`
 
 ## Acknowledgements
 
-- **Tomas Pakosta**, [k1c-cfs-klipper](https://github.com/tomaspakosta/k1c-cfs-klipper). Their work
-  gave this project:
-  - the meanings of function codes `0x04` (box mode), `0x05` (buffer state), `0x0D` (pre-loading)
-    and `0x0F` (tighten);
+- Protocol meanings and macro ideas come from **Tomas Pakosta's**
+  [k1c-cfs-klipper](https://github.com/tomaspakosta/k1c-cfs-klipper):
+  - function codes `0x04` (box mode), `0x05` (buffer state), `0x0D` (pre-loading) and `0x0F`
+    (tighten);
   - the reply status names;
-  - the IDLE mode before a rewind, which clears the red LED;
+  - IDLE mode before a rewind, which clears the red LED;
   - PRINT mode after a load;
   - the tip-forming moves and the flush-volume formula;
-  - the warning that Jinja comments inside macros break them.
+  - the warning that Jinja comments break Klipper macros.
 
-  Our captures confirm the bytes. The meanings come from their work (see `docs/comparison-k1c-cfs-klipper.md`).
-- **Riccorbypro**, PR #1 to k1c-cfs-klipper (K1 Max), for the non-blocking transport. That PR is the
-  model for this driver's reader thread, which splits frames from the byte stream.
+  The captures in `dumps/` confirm the bytes; the meanings are from that project (see
+  `docs/comparison-k1c-cfs-klipper.md`).
+- The reader thread follows the non-blocking transport in **Riccorbypro's** PR #1 to
+  k1c-cfs-klipper (K1 Max).
 
 ## Contributing
 

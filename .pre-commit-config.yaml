@@ -23,3 +23,18 @@ repos:
         # Runtime code only: the printer never runs tests/ or scripts/.
         files: ^(extras|tools)/.*\.py$
         args: [--violations, --no-tips, "-t=3.8-"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: klipper-config
+        name: klipper config (tools/check_klipper_cfg.py)
+        language: python
+        additional_dependencies: ["jinja2==3.1.6"]
+        entry: python tools/check_klipper_cfg.py
+        files: ^(config/.*\.cfg|tools/check_klipper_cfg\.py)$
+        pass_filenames: false

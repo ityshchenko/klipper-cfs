@@ -1,7 +1,7 @@
 # Creality CFS: reverse-engineering notes (K1 Max)
 
 Source: printer `K1Max-5D80` (Linux 4.4.94, mips), Klipper under `/usr/share/klipper`.
-Copies of the printer files live outside the repo in `/Users/tihon/re/printer-dump/` (not committed).
+Copies of the printer files live in a local directory outside the repo (not committed).
 
 ## Files on the printer
 
@@ -50,7 +50,7 @@ Confirmed strings and code:
 
 Hypothesis (**not proven**): the factory cools to `S140` (`set_cool_temp`) during the cut/retract stage and only then heats to the flush temperature for the new material. Switching from PLA to PETG at 140 °C leaves the PETG too cold to flow, which causes the clog. The fix in the driver macros: never cool below `max(old target, new target)` during a change.
 
-Material data (`/usr/data/creality/userdata/box/material_database.json`, copied to `/Users/tihon/re/printer-dump/box-data/`), `result.list[].kvParam`:
+Material data (`/usr/data/creality/userdata/box/material_database.json`, copied to the local dump directory, `box-data/`), `result.list[].kvParam`:
 
 | Material (name) | `nozzle_temperature` | range low–high | `hot_plate_temp` |
 |---|---|---|---|

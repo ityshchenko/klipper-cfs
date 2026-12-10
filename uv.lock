@@ -90,7 +90,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "jinja2", marker = "extra == 'dev'", specifier = ">=2.11" },
-    { name = "pyserial", specifier = ">=3.5" },
+    { name = "pyserial", specifier = ">=3.4" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.6" },
     { name = "typer", marker = "extra == 'dev'", specifier = ">=0.12.0" },

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Printer (target board): Creality K1 Max, Ingenic X2000E (mipsel), buildroot, CPython 3.8.2.
+# Its Klipper env: tools/target/k1max-klippy-env.txt. Keep these pins in step with that file.
+env:
+  TARGET_PYTHON: "3.8"
+
+jobs:
+  lint:
+    name: Lint (ruff, vermin 3.8)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: pre-commit
+        # gitleaks has its own job below.
+        env:
+          SKIP: gitleaks
+        run: uvx pre-commit run --all-files --show-diff-on-failure
+
+  tests:
+    name: Tests (CPython ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: pytest
+        run: uv run --python ${{ matrix.python }} --extra dev python -m pytest -q --override-ini=pythonpath=.
+
+  target-board:
+    name: Target board (K1 Max, Python 3.8, printer packages)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Runtime imports and dependencies are available on the target
+        run: uv run --no-project --python "$TARGET_PYTHON" python tools/check_target.py
+      - name: Tests with the printer's package versions
+        run: >
+          uv run --no-project --python "$TARGET_PYTHON" --with pytest
+          --with pyserial==3.4 --with jinja2==2.11.3 --with markupsafe==1.1.1
+          python -m pytest -q --override-ini=pythonpath=.
+
+  klipper-config:
+    name: Klipper config syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: check_klipper_cfg (Jinja2 as on the printer)
+        run: >
+          uv run --no-project --python "$TARGET_PYTHON"
+          --with jinja2==2.11.3 --with markupsafe==1.1.1
+          python tools/check_klipper_cfg.py
+
+  secrets:
+    name: Committed secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml

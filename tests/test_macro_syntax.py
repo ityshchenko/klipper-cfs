@@ -1,21 +1,11 @@
-"""Static checks on config/*.cfg. The macros are never run here.
+"""Static checks on config/*.cfg through tools/check_klipper_cfg.py.
 
-- Each file parses the way Klipper reads it (RawConfigParser, inline # and ;).
-- No Jinja {# #} comments: Klipper strips '#' comments before Jinja sees the
-  template, which breaks them (lesson from tomaspakosta/k1c-cfs-klipper).
-- Every CFS_* command a macro calls exists as a driver command, a
-  cfs_positions command, or a macro.
-- With jinja2 installed, every gcode template compiles.
+The macros are never run here (see test_macros_replay.py for that).
 """
 
-import configparser
-import glob
 import os
-import re
 import sys
 import types
-
-import pytest
 
 serial_stub = types.ModuleType("serial")
 serial_stub.Serial = object
@@ -24,73 +14,53 @@ sys.modules.setdefault("serial", serial_stub)
 
 from extras.creality_cfs import CfsConnection  # noqa: E402
 from tests.test_structures import DummyConfig  # noqa: E402
+from tools import check_klipper_cfg as cfg  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CFG_FILES = sorted(glob.glob(os.path.join(ROOT, "config", "*.cfg")))
-# Registered by extras/cfs_positions.py.
-POSITIONS_COMMANDS = {"CFS_SAVE_POS"}
-
-
-def _parse(path):
-    parser = configparser.RawConfigParser(
-        strict=False, inline_comment_prefixes=(";", "#")
-    )
-    with open(path) as f:
-        parser.read_string(f.read(), path)
-    return parser
+CFG_FILES = sorted(
+    os.path.join(cfg.ROOT, "config", name)
+    for name in os.listdir(os.path.join(cfg.ROOT, "config"))
+    if name.endswith(".cfg")
+)
 
 
-def _gcode_sections():
-    for path in CFG_FILES:
-        parser = _parse(path)
-        for section in parser.sections():
-            if parser.has_option(section, "gcode"):
-                yield path, section, parser.get(section, "gcode")
-            for key in ("press_gcode", "release_gcode"):
-                if parser.has_option(section, key):
-                    yield path, section, parser.get(section, key)
-
-
-def _macro_names():
-    names = set()
-    for path in CFG_FILES:
-        for section in _parse(path).sections():
-            if section.startswith("gcode_macro "):
-                names.add(section.split(None, 1)[1].upper())
-    return names
-
-
-def test_config_files_parse():
+def test_config_files_pass_the_checker():
     assert CFG_FILES
-    for path in CFG_FILES:
-        _parse(path)
+    assert cfg.check(CFG_FILES) == []
 
 
-def test_no_jinja_comments():
-    for path in CFG_FILES:
-        with open(path) as f:
-            assert "{#" not in f.read(), path
-
-
-def test_cfs_commands_used_in_macros_exist():
+def test_registered_commands_match_the_driver():
+    # The checker reads register_command() calls from the source; the driver
+    # instance must agree, or the "unknown command" check is blind.
     driver = set(CfsConnection(DummyConfig()).gcode.commands)
-    known = driver | POSITIONS_COMMANDS | _macro_names()
-    missing = set()
-    for path, section, gcode in _gcode_sections():
-        for line in gcode.splitlines():
-            m = re.match(r"\s*(_?CFS_[A-Z0-9_]+)\b", line)
-            if m and m.group(1) not in known:
-                missing.add(
-                    "%s [%s] %s" % (os.path.basename(path), section, m.group(1))
-                )
-    assert not missing, sorted(missing)
+    assert driver <= cfg.registered_commands()
+    assert "CFS_SAVE_POS" in cfg.registered_commands()
 
 
-def test_gcode_templates_compile():
-    jinja2 = pytest.importorskip("jinja2")
-    env = jinja2.Environment("{%", "%}", "{", "}", extensions=["jinja2.ext.do"])
-    for path, section, gcode in _gcode_sections():
-        try:
-            env.from_string(gcode)
-        except jinja2.TemplateSyntaxError as e:
-            pytest.fail("%s [%s]: %s" % (os.path.basename(path), section, e))
+def _write(tmp_path, name, text):
+    path = tmp_path / name
+    path.write_text(text)
+    return str(path)
+
+
+def test_checker_findings(tmp_path):
+    bad = _write(
+        tmp_path,
+        "bad.cfg",
+        "[include missing.cfg]\n"
+        "[creality_cfs]\nfeed_fn: 0x10\n"
+        "[gcode_macro A]\ngcode:\n  CFS_NO_SUCH_COMMAND\n  {% if %}\n"
+        "[gcode_macro B]\ngcode:\n  {# comment #}\n",
+    )
+    findings = "\n".join(cfg.check([bad]))
+    assert "[include missing.cfg] not found" in findings
+    assert "hex value 0x10" in findings
+    assert "unknown command CFS_NO_SUCH_COMMAND" in findings
+    assert "Jinja comment" in findings
+    assert "template error" in findings
+
+
+def test_checker_main_exit_codes(tmp_path):
+    good = _write(tmp_path, "good.cfg", "[gcode_macro A]\ngcode:\n  CFS_STATUS\n")
+    assert cfg.main([good]) == 0
+    bad = _write(tmp_path, "bad.cfg", "[x]\nv: 0xFF\n")
+    assert cfg.main([bad]) == 1

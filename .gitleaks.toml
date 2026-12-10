@@ -1,0 +1,33 @@
+# gitleaks config: the default rules plus patterns for how this project talks to the printer.
+# The printer's SSH password must never be committed (CLAUDE.md). These rules catch it in the
+# forms it would take in a script or a doc, without containing it.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "sshpass-env-password"
+description = "Password assigned to SSHPASS"
+regex = '''SSHPASS\s*=\s*['"]?[^\s'"$]{4,}'''
+keywords = ["sshpass"]
+
+[[rules]]
+id = "sshpass-p-password"
+description = "Password given to sshpass -p"
+regex = '''sshpass\s+-p\s*['"]?[^\s'"$-][^\s'"]{3,}'''
+keywords = ["sshpass"]
+
+[[rules]]
+id = "url-user-password"
+description = "user:password@host in a URL or SSH/scp target"
+regex = '''[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s:@]{4,}@[^\s/]+'''
+keywords = ["://"]
+
+[[rules]]
+id = "moonraker-api-key"
+description = "Moonraker API key header"
+regex = '''(?i)x-api-key\s*[:=]\s*['"]?[a-f0-9]{32}'''
+keywords = ["x-api-key"]
+
+[allowlist]
+description = "Captured frames and logs are hex dumps, not secrets"
+paths = ['''^dumps/.*\.(txt|bin|log)$''', '''^uv\.lock$''']

@@ -19,12 +19,12 @@ classifiers = [
 ]
 
 dependencies = [
-    "pyserial>=3.5",
+    "pyserial>=3.4",  # klippy-env on the K1 Max has 3.4 (tools/target/k1max-klippy-env.txt)
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/yourusername/klipper-cfs"
-"Bug Tracker" = "https://github.com/yourusername/klipper-cfs/issues"
+"Homepage" = "https://github.com/ityshchenko/klipper-cfs"
+"Bug Tracker" = "https://github.com/ityshchenko/klipper-cfs/issues"
 
 [project.optional-dependencies]
 dev = [
@@ -54,7 +54,7 @@ pythonpath = [
 # Klipper support raises the floor; that is the only place to change it.
 [tool.ruff]
 target-version = "py38"
-extend-exclude = [".junie", "dumps", "scripts/cfs_cli.py"]
+extend-exclude = ["dumps", "scripts/cfs_cli.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]

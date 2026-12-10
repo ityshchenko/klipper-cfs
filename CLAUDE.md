@@ -2,6 +2,33 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Project structure
+
+```
+extras/creality_cfs.py     driver: RS485 frames, reader thread, heartbeat, CFS_* gcode commands, run_feed()
+extras/cfs_positions.py    [cfs_positions]: taught PRECUT/CUT/PRECHUTE/CHUTE, CFS_SAVE_POS
+config/                    Klipper configs copied to the printer
+  creality_cfs.cfg           [creality_cfs] options (decimal codes)
+  cfs_macros.cfg             tool change, cut, purge, feed-to-sensor, rewind, state (CFS_STATE)
+  cfs_active.cfg             the include printer.cfg uses instead of box.cfg
+  start_print.cfg, test_extrusion.cfg
+tests/                     pytest; serial is stubbed; frames replayed from dumps/
+  capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor
+  macro_runner.py            renders config macros with Jinja2 like Klipper, runs CFS_* on the real driver
+  test_structures.py         Dummy Klipper objects (DummyConfig, DummyPrinter, DummyCmd, ...)
+tools/
+  cfs_serial_proxy.py        capture proxy, runs on the printer (stdlib, 3.8)
+  decode_capture.py          capture .txt -> frames_decoded.txt
+  add_cfs_markers.py         adds M118 markers to a G-code file
+  check_klipper_cfg.py       static Klipper config check (CI)
+  check_target.py            target-board check (CI); target/k1max-klippy-env.txt = printer packages
+dumps/<date>-<topic>/      captures, decoded frames, klippy windows, README with labelled findings
+docs/                      reverse engineering, test procedures, printer override and revert, ERR8 review
+.claude/skills/            klipper-compat, cfs-hardware-debug
+.github/                   CI workflow, Dependabot
+scripts/cfs_cli.py         broken, do not use
+```
+
 ## Commands
 
 Tests (the `--override-ini` flag is required: `pyproject.toml` points `pythonpath` at `extras`, but tests import `extras.creality_cfs`):
@@ -11,9 +38,46 @@ Tests (the `--override-ini` flag is required: `pyproject.toml` points `pythonpat
 .venv/bin/python -m pytest tests/test_feed.py::test_stall_fixture_stops_at_third_flat_reading --override-ini="pythonpath=."
 ```
 
-- Setup: `uv sync --extra dev` (or `pip install -e ".[dev]"`). Runtime dependency is `pyserial`.
-- No build step. Lint and format are configured: `ruff` (`[tool.ruff]` in `pyproject.toml`) and a `vermin` check for Python 3.8 API use, both run by pre-commit (`.pre-commit-config.yaml`). Install the hook once per clone with `pre-commit install` (`pre-commit` comes from the nix profile). Run all hooks with `pre-commit run --all-files`. The Python floor is 3.8 (the printer): bump `target-version` in `pyproject.toml` and `-t=3.8-` in `.pre-commit-config.yaml` together when that changes.
+- Setup: `uv sync --extra dev` (or `pip install -e ".[dev]"`). Runtime dependency is `pyserial` (>=3.4: the printer has 3.4).
+- No build step. Lint, format and checks run through pre-commit (`.pre-commit-config.yaml`):
+  - `ruff` (`[tool.ruff]` in `pyproject.toml`);
+  - `vermin` for Python 3.8 API use;
+  - `gitleaks` (`.gitleaks.toml`);
+  - the Klipper config check.
+
+  Install the hook once per clone with `pre-commit install` (`pre-commit` and `gitleaks` come from the nix profile), and run everything with `pre-commit run --all-files`.
+- Checks that CI also runs:
+
+  ```bash
+  python tools/check_klipper_cfg.py      # Klipper config syntax: includes, decimal ints, no {# #}, templates compile, CFS_* commands exist
+  python3.8 tools/check_target.py        # runtime imports and deps available on the printer (tools/target/k1max-klippy-env.txt)
+  UV_PYTHON_DOWNLOADS=automatic UV_PYTHON_PREFERENCE=managed uv run --no-project --python 3.8 --with pytest \
+      --with pyserial==3.4 --with jinja2==2.11.3 --with markupsafe==1.1.1 python -m pytest -q --override-ini=pythonpath=.
+  ```
+
+  The local uv (nix) never downloads Pythons by default; the two variables allow it for one command.
+- **Python floor 3.8** (the printer runs CPython 3.8.2 on mipsel, `tools/target/k1max-klippy-env.txt`). When it changes, bump these together:
+  - `target-version` in `pyproject.toml`;
+  - `-t=3.8-` in `.pre-commit-config.yaml`;
+  - `TARGET_PYTHON` and the pins in `.github/workflows/ci.yml`;
+  - the target env file.
+- Code style: no `from __future__ import annotations`. Runtime code in `extras/` and `tools/` must stay stdlib plus pyserial.
 - `scripts/cfs_cli.py` does not import (it uses `typer` with undefined names and references removed commands). Do not run or rely on it.
+
+CI (`.github/workflows/ci.yml`) runs these jobs:
+- `lint`: pre-commit;
+- `tests`: CPython 3.8 to 3.14;
+- `target-board`: `check_target.py`, plus the tests on 3.8 with the printer's pyserial, Jinja2 and MarkupSafe;
+- `klipper-config`;
+- `secrets`: gitleaks over the full history.
+
+`.github/dependabot.yml` updates uv and actions weekly. It ignores pyserial, Jinja2 and MarkupSafe, which the printer pins.
+
+Skills in `.claude/skills/`:
+- `klipper-compat`: Klipper (primary), Kalico, Happy Hare and Spoolman compatibility, Klipper vs Marlin G-code, and safety, including verifying heaters are off after any heated test;
+- `cfs-hardware-debug`: connectivity, logs, the capture proxy, radare2 on the closed `.so` files, and the rule that every hardware function needs a dump and a replay test.
+
+Read them before working on macros or on the printer.
 
 Deploying to the printer (K1 Max, `root@drukarka.localdomain`; password is not stored in the repo):
 
@@ -25,7 +89,7 @@ Deploying to the printer (K1 Max, `root@drukarka.localdomain`; password is not s
 - SSH: dropbear on the printer. Key auth and host key checks are unreliable, so use the factory root password through `sshpass -e` (installed in the nix profile; set `SSHPASS` only for each command, never write it to a file) and `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`. Dropbear sometimes refuses one login; retry.
 - Gcode from the host goes through Moonraker: `POST http://drukarka.localdomain:7125/printer/gcode/script` and `GET /printer/objects/query?creality_cfs`. A macro error comes back as a generic HTTP error, so read the message in `klippy.log`.
 - Capture while testing: stop Klipper, start `tools/cfs_serial_proxy.py run` from `/usr/data/cfs-capture/` (persistent; `/tmp` is tmpfs), set `serial: /tmp/cfs_virt` in the printer's `creality_cfs.cfg`, start Klipper, and put a `mark` before each step. When done, copy the files into `dumps/<folder>/`, check the md5, then delete them from the printer. README.md, "Capturing RS485 traffic", has the commands.
-- Slot 1 on the test box is out of service (hardware fault or clog; it still reports filament present). Do not address it: no `T0`, no first-load `CFS_CHANGE_SPOOL` from slot 1, no `CFS_UNLOAD_ALL` without an active spool, no `MASK=15` pre-loading.
+- Slot 1 on the test box is out of service (hardware fault or clog; it still reports filament present). Do not address it: no `T0`, no `CFS_CHANGE_SPOOL SPOOL=1`, no `CFS_UNLOAD_ALL` without an active spool, no `MASK=15` pre-loading.
 - After a CFS power loss the box answers only the A1 broadcast (it has lost its address). Send the stock A0 frame `f7fe1000a0015c5130031491b0154c303933c1` with `CFS_SEND_HEX` to give it address 01 again. The driver does not do this yet.
 
 ## Architecture
@@ -45,7 +109,8 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 
 2. **Macros, `config/cfs_macros.cfg`** (Klipper `gcode_macro` / `delayed_gcode` / `gcode_button`). Motion, cutting and tool-change logic lives here, not in the driver:
    - `CFS_STATE` holds the active slot, cut flags and probe state as gcode variables.
-   - Tool change: `T0`..`T3` call `CFS_CHANGE_SPOOL`. A change to the already-active slot is a no-op. The first load (no active slot) skips the cut and rewind. Heating is not done here. OrcaSlicer's tool-change G-code sets temperatures.
+   - Tool change: `T0`..`T3` call `CFS_CHANGE_SPOOL`. A change to the already-active slot is a no-op. With no active slot (for example after a restart) the box connections bank tells which slot is loaded. With nothing loaded it is a first load from any slot, with no cut and no rewind. Heating is not done here: OrcaSlicer's tool-change G-code sets the temperatures, and in manual tests you heat first. Tested on the printer 2026-12-10: changes 2 → 3 → 4 at 240 °C (`dumps/capture-2026-12-10-cut-purge-change-2-3-4/`).
+   - `CFS_PURGE`: at the chute, extrude `load_length` (120, sensor to nozzle) + `purge_length` (20), wait `purge_dwell`, then bump `chute_bumps` times. All are variables in `CFS_CHANGE_PARAMS`, to tune.
    - Cut: `[gcode_button cfs_cut]` reads the factory cutter endstop on `nozzle_mcu:PA8`. `CFS_CHECK_CUTTER` moves PRECUT → CUT and checks the bumper is pressed there, then sets `CFS_STATE.cut_verified`. `CFS_CUT_FILAMENT` refuses until that check has passed this boot (see `docs/cut-sequence.md`). Positions come from `[cfs_positions]` (`extras/cfs_positions.py`, `CFS_TEACH_POS`).
    - Tool change stages (`_CFS_CHANGE_NEXT`): detect (only when `active_spool` is 0: `08 01` → `printer.creality_cfs.path_spool`), start, cut (`CFS_CUT_FILAMENT`, then retract `cut_retract` 20 mm at 360 like stock, because the blade stays in the cut until then), rewind, park (PRECHUTE; Z only if homed), feed, feed_wait, purge (`CFS_PURGE`), done. Spool materials on the test box: 2 PLA (200 °C), 3 and 4 PETG (240 °C).
    - `CFS_SAFE_MOVE` backs off to `precut_y - 30` only when X travels. PRECUT/CUT and PRECHUTE/CHUTE share X.
@@ -74,10 +139,3 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 - `A0`-`A3` requests use status `00`, not `FF`.
 - Klipper's `getint` rejects hex literals in `.cfg` files. Write option values in decimal.
 - Typing `G28 XY` (no space) homes all axes, including Z, because Klipper reads `XY` as one parameter. Use `HOME_XY` (`G28 X Y`).
-
-## Existing agent instructions
-
-`.junie/AGENTS.md` has test invocation and code style notes. Parts of it are out of date:
-- It says "avoid `from __future__ import annotations`". The driver has no such import now, but commit `e44b890` added one and later commits did not restore the AGENTS rule. Keep the rule and stay with it.
-- It says Python ≥3.9, while `.python-version` pins 3.13 and the printer runs 3.8.
-- Its `pythonpath` note conflicts with `pyproject.toml` (`extras`). The `--override-ini` workaround is still needed.

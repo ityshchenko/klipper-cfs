@@ -230,7 +230,7 @@ Name clash: with the Creality `.so` loaded, `T0`..`T3` are already registered by
 | `README.md` | Status and roadmap: check off basic RS485 and feed/rewind once fixtures pass. Installation: point at the two config drafts. Add a "Verified by capture" table |
 | `docs/reverse-engineering.md` | Correct the `0x04` meaning. Add the feed and rewind payloads, status codes, box state bytes, and the stall sequence |
 | `dumps/README.md` | Add the two capture folders and the `tools/` scripts (`cfs_serial_proxy.py`, `add_cfs_markers.py`, `make_fixtures.py`) |
-| `.junie/AGENTS.md` (staged) | Test command with `--override-ini="pythonpath=."`, fixture rule (no hand-written frames), the no-motion rule for the driver |
+| `CLAUDE.md` / `AGENTS.md` | Test command with `--override-ini="pythonpath=."`, fixture rule (no hand-written frames), the no-motion rule for the driver |
 | `docs/fixture-plan.md` | This file: keep it current as cases are added |
 
 ## 8. Verification

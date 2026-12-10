@@ -343,3 +343,79 @@ def test_change_cut_stage_cold_nozzle_skips_retract(conn):
     assert not [m for m in r.other if m.startswith("G1 E")]
     assert any("not retracted" in m for m in r.messages)
     assert st["change_stage"] == "rewind"
+
+
+def _homed(r, z=False):
+    r.extra_status["toolhead"]["homed_axes"] = "xyz" if z else "xy"
+
+
+def test_purge_extrudes_load_plus_purge_then_bumps_chute(conn):
+    # [logic] Values from the PLA test 2026-12-10 03:03-03:04 (120 mm load +
+    # 20 mm purge at F300, plastic came out). The bumps follow the stock
+    # clean step (user request): PRECHUTE -> CHUTE at cut_speed, twice.
+    r = _runner(conn, temp=200.0, positions=CHANGE_POSITIONS)
+    _homed(r)
+    r.run("CFS_PURGE")
+    o = r.other
+    assert o[0] == "SAVE_GCODE_STATE NAME=CFS_PURGE"
+    assert o[-1] == "RESTORE_GCODE_STATE NAME=CFS_PURGE"
+    e = o.index("G1 E140.0 F300.0")
+    assert "G1 Y305.5 F12000.0" in o[:e]  # at CHUTE before extruding
+    bumps = o[e + 2 : e + 6]  # after M400
+    assert bumps == [
+        "G1 Y292.5 F7000",
+        "G1 Y305.5 F7000",
+        "G1 Y292.5 F7000",
+        "G1 Y305.5 F7000",
+    ]
+    assert o[e + 6] == "G1 Y292.5 F12000"
+    assert not [m for m in o if m.startswith("G1 X") and o.index(m) > e]
+
+
+def test_purge_parameters_and_guards(conn):
+    r = _runner(conn, temp=200.0, positions=CHANGE_POSITIONS)
+    _homed(r)
+    r.run("CFS_PURGE LOAD=0 LEN=30 BUMPS=3")
+    assert "G1 E30.0 F300.0" in r.other
+    assert r.other.count("G1 Y292.5 F7000") == 3
+    r.other.clear()
+    with pytest.raises(MacroError, match="0..300"):
+        r.run("CFS_PURGE LEN=400")
+    r_cold = _runner(conn, temp=25.0, positions=CHANGE_POSITIONS)
+    _homed(r_cold)
+    with pytest.raises(MacroError, match="below the purge minimum"):
+        r_cold.run("CFS_PURGE")
+    r_unhomed = _runner(conn, temp=200.0, positions=CHANGE_POSITIONS)
+    with pytest.raises(MacroError, match="home X and Y"):
+        r_unhomed.run("CFS_PURGE")
+    assert r.other == [] and r_cold.other == [] and r_unhomed.other == []
+
+
+def test_change_purge_stage_uses_cfs_purge(conn):
+    r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    _homed(r)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="purge", change_spool=4)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert "G1 E140.0 F300.0" in r.other
+    assert st["change_stage"] == "done"
+
+
+def test_change_park_never_moves_unhomed_z(conn):
+    # [logic] Z was not homed in the 2026-12-10 tests; G1 Z would raise.
+    r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    _homed(r)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="park", change_spool=4)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert not [m for m in r.other if "Z" in m]
+    assert r.other[-2:] == ["G1 Y292.5 F12000.0", "M400"]
+    assert st["change_stage"] == "feed"
+    r2 = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    _homed(r2, z=True)
+    r2.variables["CFS_STATE"].update(change_stage="park", change_spool=4)
+    r2.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r2.run_delayed("_CFS_CHANGE_NEXT")
+    assert "G1 Z30.0 F600" in r2.other

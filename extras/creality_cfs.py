@@ -104,28 +104,44 @@ def split_frames(buf):
 
 
 def run_feed(start, poll, stop, pause, length, interval, stall_polls,
-             epsilon, max_time):
-    """Drive one CFS feed and return (reason, moved_mm, detail).
+             epsilon, max_time, should_stop=None, check_interval=0.05):
+    """Drive one CFS feed and return (reason, moved, detail).
 
-    start() sends the feed start. poll() returns (status, length_mm) from a
-    sub-05 read. stop() sends the feed stop, and is always called once.
-    pause(seconds) waits between polls. Reasons: 'ok', 'status', 'stall',
-    'timeout'.
+    start() sends the feed start. poll() returns (status, length) from a
+    sub-05 read. stop(reason) sends the feed stop, and is always called once;
+    reason is None when an exception ends the feed. pause(seconds) waits.
+    Reasons: 'ok', 'sensor', 'status', 'stall', 'timeout'.
+
+    `moved` is the change of the box length counter. Its unit is not
+    validated (assumed mm). The counter is read only every `interval`
+    seconds, so a LENGTH stop can overshoot by one poll interval of travel.
+
+    should_stop() (optional) is checked every `check_interval` seconds
+    between polls. When it returns True the feed ends with 'sensor' at once.
+    This is how the stock host ends a load (stop 0.56 s after a poll,
+    capture 2026-12-08 21:34:39).
 
     Stall rule (fixture plan 2.1): after the baseline poll, stop when
     `stall_polls` consecutive polls each move the length by less than
-    `epsilon` mm. Any non-zero reply status stops the feed at once.
+    `epsilon`. Any non-zero reply status stops the feed at once.
     """
     base = None
     prev = None
     flat = 0
     elapsed = 0.0
+    reason = None
+
+    def moved_now():
+        return abs(prev - base) if base is not None else 0.0
+
     try:
         start()
         while True:
             status, value = poll()
             if status != 0:
-                return ('status', 0.0, 'reply status %s' % status_name(status))
+                reason = 'status'
+                return (reason, moved_now(),
+                        'reply status %s' % status_name(status))
             if base is None:
                 base = prev = value
             else:
@@ -133,18 +149,31 @@ def run_feed(start, poll, stop, pause, length, interval, stall_polls,
                 prev = value
                 moved = abs(value - base)
                 if moved >= length:
-                    return ('ok', moved, '')
+                    reason = 'ok'
+                    return (reason, moved, '')
                 if flat >= stall_polls:
-                    return ('stall', moved,
-                            'length flat for %d polls at %.2f mm'
+                    reason = 'stall'
+                    return (reason, moved,
+                            'length flat for %d polls at %.2f'
                             % (flat, moved))
             elapsed += interval
             if elapsed > max_time:
-                moved = abs(prev - base) if base is not None else 0.0
-                return ('timeout', moved, 'no end after %.0f s' % max_time)
-            pause(interval)
+                reason = 'timeout'
+                return (reason, moved_now(),
+                        'no end after %.0f s' % max_time)
+            if should_stop is None:
+                pause(interval)
+                continue
+            waited = 0.0
+            while waited < interval:
+                if should_stop():
+                    reason = 'sensor'
+                    return (reason, moved_now(), 'sensor triggered')
+                step = min(check_interval, interval - waited)
+                pause(step)
+                waited += step
     finally:
-        stop()
+        stop(reason)
 
 
 class CfsSpoolSensor:
@@ -267,6 +296,11 @@ class CfsConnection:
         self._buffer_state = None
         # Last reply status seen by _query_frame.
         self._last_status = None
+        # Result of the last CFS_FEED: spool, reason, length (box counter,
+        # unit not validated).
+        self._last_feed = {'spool': None, 'reason': '', 'length': None}
+        self._feed_active = False
+        self._abort_feed = False
         # Waits for a reply yield to the reactor in steps of this size, so a
         # 30 s rewind does not stall Klipper (k1c-cfs-klipper hit a false
         # verify_heater shutdown from a blocking wait).
@@ -291,6 +325,8 @@ class CfsConnection:
         self.printer.register_event_handler('klippy:connect', self._on_connect)
         self.printer.register_event_handler('klippy:disconnect',
                                             self._on_disconnect)
+        self.printer.register_event_handler('klippy:shutdown',
+                                            self._on_shutdown)
 
         self.gcode.register_command('CFS_CONNECT', self.cmd_CFS_CONNECT,
                                     desc=self.cmd_CFS_CONNECT_help)
@@ -537,6 +573,10 @@ class CfsConnection:
         self._closing = True
         self._disconnect()
 
+    def _on_shutdown(self):
+        # A running CFS_FEED sees this within check_interval and sends stop.
+        self._abort_feed = True
+
     def _probe(self):
         """Send one online check and wait briefly. True if the box answered.
 
@@ -699,6 +739,10 @@ class CfsConnection:
             'buffer_state': self._buffer_state,
             'last_status': (status_name(self._last_status)
                             if self._last_status is not None else ''),
+            'feed_active': self._feed_active,
+            'last_feed_spool': self._last_feed['spool'],
+            'last_feed_reason': self._last_feed['reason'],
+            'last_feed_length': self._last_feed['length'],
         }
         for index in range(4):
             key = 'spool%d_detected' % (index + 1)
@@ -785,18 +829,50 @@ class CfsConnection:
         self.error_state = None
         gcmd.respond_info('cfs: error cleared (was: %s)' % (previous,))
 
+    def _sensor_reader(self, gcmd, name):
+        """Callable that returns True when filament_switch_sensor <name>
+        detects filament. Raises if the sensor does not exist."""
+        obj = self.printer.lookup_object('filament_switch_sensor ' + name,
+                                         None)
+        if obj is None:
+            raise gcmd.error('cfs feed: no [filament_switch_sensor %s]'
+                             % (name,))
+
+        def detected():
+            return bool(obj.get_status(self.reactor.monotonic())
+                        .get('filament_detected'))
+        return detected
+
     cmd_CFS_FEED_help = (
-        'Feed filament from one slot by LENGTH mm. Stops on stall, error '
-        'status or timeout. Params: SPOOL=<1-4> LENGTH=<mm> [ADDR=<1-255>]')
+        'Feed filament from one slot. Stops on SENSOR (if given), LENGTH, '
+        'stall, error status or timeout. LENGTH is the box counter and is not '
+        'validated: use SENSOR for real loads. Params: SPOOL=<1-4> '
+        'LENGTH=<mm> [SENSOR=<filament_switch_sensor name>] [ADDR=<1-255>]')
     def cmd_CFS_FEED(self, gcmd):
+        spool = gcmd.get_int('SPOOL', minval=1, maxval=4)
+        # Reset first, so a refused feed never leaves the previous result
+        # in get_status (FEED_TO_SENSOR reads it).
+        self._last_feed = {'spool': spool, 'reason': 'refused',
+                           'length': None}
         self._require_connected(gcmd)
         if self.error_state is not None:
             raise gcmd.error('cfs error latched (%s): run CFS_RESET_ERROR'
                              % (self.error_state,))
-        spool = gcmd.get_int('SPOOL', minval=1, maxval=4)
         length = gcmd.get_float('LENGTH', above=0.)
         addr = self._gcmd_addr(gcmd)
         mask = 1 << (spool - 1)
+        sensor_name = gcmd.get('SENSOR', None)
+        sensor = None
+        if sensor_name:
+            sensor = self._sensor_reader(gcmd, sensor_name)
+            if sensor():
+                raise gcmd.error('cfs feed: %s already detects filament. '
+                                 'Nothing was fed.' % (sensor_name,))
+        self._abort_feed = False
+
+        def should_stop():
+            # Klipper shutdown (M112) ends the box feed too.
+            return self._abort_feed or (sensor is not None and sensor())
 
         def start():
             result = self._query_frame(addr, self.feed_fn,
@@ -822,31 +898,50 @@ class CfsConnection:
                                  % (_to_hex(parsed['data']),))
             return parsed['status'], value
 
-        def stop():
-            # Factory stop is sub 04 then sub 06 (capture 2026-12-08).
-            self._query_frame(addr, self.feed_fn,
-                              bytes([mask, 0x04, 0x00]), wait=False)
+        def stop(reason):
+            if reason != 'sensor':
+                # After a 0x0C poll the factory sends sub 04 then sub 06
+                # (capture 2026-12-08, spool 1, 20:47:46).
+                self._query_frame(addr, self.feed_fn,
+                                  bytes([mask, 0x04, 0x00]), wait=False)
+            # A good load ends with sub 06 alone (Cube capture 21:34:39.892).
             self._query_frame(addr, self.feed_fn,
                               bytes([mask, 0x06, 0x00]), wait=False)
 
         def pause(seconds):
             self.reactor.pause(self.reactor.monotonic() + seconds)
 
+        self._last_feed['reason'] = 'running'
+        self._feed_active = True
         try:
             reason, moved, detail = run_feed(
                 start, poll, stop, pause, length, self.feed_poll_interval,
                 self.feed_stall_polls, self.feed_stall_epsilon,
-                self.feed_max_time)
+                self.feed_max_time, should_stop=should_stop)
+            if reason == 'sensor' and self._abort_feed:
+                reason, detail = 'aborted', 'klippy shutdown'
         except Exception as exc:
             # Start timeout or serial error: stop was already sent. Latch so the
             # next feed is refused until CFS_RESET_ERROR.
             self.error_state = 'feed exception: %s' % (exc,)
+            self._last_feed = {'spool': spool, 'reason': 'exception',
+                               'length': None}
             raise
-        if reason != 'ok':
+        finally:
+            self._feed_active = False
+        self._last_feed = {'spool': spool, 'reason': reason,
+                           'length': round(moved, 2)}
+        if sensor_name and reason == 'ok':
+            # LENGTH ran out before the sensor: the filament did not arrive.
+            reason, detail = 'cap', '%s not triggered' % (sensor_name,)
+            self._last_feed['reason'] = reason
+        if reason not in ('ok', 'sensor'):
             self.error_state = 'feed %s: %s' % (reason, detail)
-            raise gcmd.error('cfs feed failed (%s), moved %.2f mm of %.2f: %s'
+            raise gcmd.error('cfs feed failed (%s), counter moved %.2f of '
+                             '%.2f (unit not validated): %s'
                              % (reason, moved, length, detail))
-        gcmd.respond_info('cfs: fed %.2f mm from slot %d' % (moved, spool))
+        gcmd.respond_info('cfs: feed slot %d ended by %s, counter moved %.2f '
+                          '(unit not validated)' % (spool, reason, moved))
 
     cmd_CFS_REWIND_help = (
         'Rewind one slot. OP=0 starts, OP=1 stops (captured sequence). '

@@ -75,8 +75,9 @@ class Script(object):
         self.calls.append('poll')
         return self.replies.pop(0)
 
-    def stop(self):
+    def stop(self, reason=None):
         self.stops += 1
+        self.stop_reason = reason
 
     def pause(self, seconds):
         self.pauses.append(seconds)
@@ -287,3 +288,92 @@ def test_reader_stop_marks_link_down(conn):
     conn._rx_loop()
     assert conn._connected is False
     assert 'unplugged' in conn._last_error
+
+
+# --- sensor stop, replayed from the Cube capture ---------------------------
+
+from tests.capture_replay import (CaptureSerial, FakeSensor,  # noqa: E402
+                                  SLOT4_LOAD)
+
+
+def _sensor_conn(conn, sensor):
+    conn.printer.objects['filament_switch_sensor filament_sensor_2'] = sensor
+    return conn
+
+
+def test_sensor_stop_matches_stock_load_frames(conn):
+    sensor = FakeSensor()
+    polls = {'n': 0}
+
+    def on_write(frame):
+        # The extruder sensor trips after the sixth poll, as in the capture.
+        if frame == bytes.fromhex('f70106ff10080500b8'):
+            polls['n'] += 1
+            if polls['n'] == 6:
+                sensor.detected = True
+
+    _sensor_conn(conn, sensor)
+    conn._serial = CaptureSerial(conn, SLOT4_LOAD, on_write)
+    conn.cmd_CFS_FEED(DummyCmd({'SPOOL': 4, 'LENGTH': 2500.0,
+                                'SENSOR': 'filament_sensor_2'}))
+    # Same frames in the same order as the stock host: no sub 04 before 06.
+    assert conn._serial.done()
+    status = conn.get_status()
+    assert status['last_feed_reason'] == 'sensor'
+    assert status['last_feed_spool'] == 4
+    assert status['last_feed_length'] == pytest.approx(2354.64 - 770.06,
+                                                       abs=0.01)
+    assert conn.error_state is None
+
+
+def test_sensor_feed_that_runs_out_of_length_latches(conn):
+    sensor = FakeSensor()
+    _sensor_conn(conn, sensor)
+    # The sensor never trips. LENGTH 500 is passed at the third poll (629
+    # from the baseline), so the feed ends by length: stop is 04 then 06.
+    script = SLOT4_LOAD[:5] + [('f70106ff10080400ad', None),
+                               ('f70106ff1008060087', None)]
+    conn._serial = CaptureSerial(conn, script)
+    with pytest.raises(RuntimeError, match='cap'):
+        conn.cmd_CFS_FEED(DummyCmd({'SPOOL': 4, 'LENGTH': 500.0,
+                                    'SENSOR': 'filament_sensor_2'}))
+    assert conn._serial.done()
+    assert conn.get_status()['last_feed_reason'] == 'cap'
+    assert conn.error_state is not None
+
+
+def test_sensor_feed_unknown_sensor_sends_nothing(conn):
+    conn._serial = CaptureSerial(conn, [])
+    with pytest.raises(RuntimeError, match='no \\[filament_switch_sensor'):
+        conn.cmd_CFS_FEED(DummyCmd({'SPOOL': 2, 'LENGTH': 100.0,
+                                    'SENSOR': 'nope'}))
+    assert conn._serial.writes == []
+
+
+def test_sensor_feed_refuses_when_sensor_already_detects(conn):
+    sensor = FakeSensor()
+    sensor.detected = True
+    _sensor_conn(conn, sensor)
+    conn._serial = CaptureSerial(conn, [])
+    with pytest.raises(RuntimeError, match='already detects'):
+        conn.cmd_CFS_FEED(DummyCmd({'SPOOL': 2, 'LENGTH': 100.0,
+                                    'SENSOR': 'filament_sensor_2'}))
+    assert conn._serial.writes == []
+
+
+def test_run_feed_checks_sensor_between_polls():
+    script = Script([(0x00, -770.06), (0x00, -1074.56), (0x00, -1399.08)])
+    checks = {'n': 0}
+
+    def should_stop():
+        checks['n'] += 1
+        return checks['n'] > 50   # trips during the second wait
+
+    reason, moved, _ = run_feed(script.start, script.poll, script.stop,
+                                script.pause, 5000.0, 2.0, 2, 0.5, 120.0,
+                                should_stop=should_stop, check_interval=0.05)
+    assert reason == 'sensor'
+    assert script.stop_reason == 'sensor'
+    assert len(script.calls) == 2
+    assert moved == pytest.approx(1074.56 - 770.06, abs=0.01)
+    assert all(p <= 0.05 + 1e-9 for p in script.pauses)

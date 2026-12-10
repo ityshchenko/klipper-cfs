@@ -52,9 +52,16 @@ class DummyPrinter:
     def get_reactor(self):
         return self.reactor
 
-    def lookup_object(self, name):
-        assert name == 'gcode'
-        return self.gcode
+    _MISSING = object()
+
+    def lookup_object(self, name, default=_MISSING):
+        if name == 'gcode':
+            return self.gcode
+        if name in self.objects:
+            return self.objects[name]
+        if default is not DummyPrinter._MISSING:
+            return default
+        raise KeyError(name)
 
     def register_event_handler(self, _event, _handler):
         pass

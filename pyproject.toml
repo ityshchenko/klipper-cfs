@@ -32,6 +32,7 @@ dev = [
     "typing-extensions>=4.0.0; python_version < '3.9'",
     "pytest>=8.3.5",
     "ruff==0.17.6",
+    "jinja2>=2.11",
 ]
 
 [build-system]

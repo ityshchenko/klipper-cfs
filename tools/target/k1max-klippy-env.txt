@@ -1,0 +1,37 @@
+# Klipper Python environment on the target board.
+#
+# Board:   Creality K1 Max, Ingenic X2000E (XBurst2, mips32r2, mipsel), embedded buildroot,
+#          Linux 4.4.94, no compiler, no PyPI wheels for mipsel.
+# Python:  /usr/share/klippy-env/bin/python, CPython 3.8.2
+# Read:    2026-12-10, `/usr/share/klippy-env/bin/python -m pip list` over SSH (read-only).
+#
+# Runtime code (extras/, tools/cfs_serial_proxy.py) may import only the 3.8 stdlib and the
+# packages below, at these versions. tools/check_target.py enforces it in CI.
+# Refresh: run the pip list command above and replace the lines below. If the printer's
+# Python changes, also bump the ruff target-version and the vermin -t in .pre-commit-config.yaml.
+python 3.8.2
+platform linux-mipsel
+aenum 3.1.0
+cffi 1.13.1
+cryptography 2.8
+cycler 0.10.0
+greenlet 0.4.15
+Jinja2 2.11.3
+kiwisolver 1.1.0
+lmdb 0.97
+MarkupSafe 1.1.1
+matplotlib 2.2.3
+numpy 1.16.4
+Pillow 7.0.0
+pip 22.3.1
+pycparser 2.19
+pycurl 7.44.1
+pyparsing 2.4.2
+pyserial 3.4
+python-dateutil 2.8.1
+setuptools 65.5.1
+six 1.14.0
+streaming-form-data 1.8.1
+virtualenv 15.1.0
+wheel 0.38.4
+wrapt 1.12.1

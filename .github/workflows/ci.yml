@@ -19,16 +19,26 @@ env:
 
 jobs:
   lint:
-    name: Lint (ruff, vermin 3.8)
+    name: Lint (pre-commit - ruff format, vermin 3.8, config check)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: pre-commit
-        # gitleaks has its own job below.
+        # gitleaks and ruff-check have their own jobs.
         env:
-          SKIP: gitleaks
+          SKIP: gitleaks,ruff-check
         run: uvx pre-commit run --all-files --show-diff-on-failure
+
+  ruff:
+    name: Ruff lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # Lint only, no formatting. Findings show as annotations on the PR diff.
+      - name: tox -e lint
+        run: uvx --with tox-uv tox -e lint -- --output-format=github .
 
   tests:
     name: Tests (${{ matrix.env }})

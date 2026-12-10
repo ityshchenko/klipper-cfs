@@ -27,7 +27,7 @@ dumps/<date>-<topic>/      captures, decoded frames, klippy windows, README with
 docs/                      reverse engineering, test procedures, printer override and revert, ERR8 review
 .claude/skills/            klipper-compat, cfs-hardware-debug
 .github/                   CI and test-report workflows, Dependabot, issue forms (search first; steps + klippy.log required)
-tox.ini                    test environments: py38, py311..py315, target (printer pins), coverage
+tox.ini                    environments: lint (ruff check), py38, py311..py315, target (printer pins), coverage
 scripts/cfs_cli.py         broken, do not use
 ```
 
@@ -55,7 +55,8 @@ Tests (the `--override-ini` flag is required: `pyproject.toml` points `pythonpat
   python tools/check_klipper_cfg.py      # Klipper config syntax: includes, decimal ints, no {# #}, templates compile, CFS_* commands exist
   python3.8 tools/check_target.py        # runtime imports and deps available on the printer (tools/target/k1max-klippy-env.txt)
   export UV_PYTHON_DOWNLOADS=automatic UV_PYTHON_PREFERENCE=managed
-  uvx --with tox-uv tox -p auto          # all of tox.ini: py38, py311..py315, target, coverage
+  uvx --with tox-uv tox -p auto          # all of tox.ini: lint, py38, py311..py315, target, coverage
+  uvx --with tox-uv tox -e lint          # ruff lint only, no format
   uvx --with tox-uv tox -e target        # check_target + config check + tests on 3.8 with the printer's pyserial, Jinja2, MarkupSafe
   ```
 
@@ -69,7 +70,8 @@ Tests (the `--override-ini` flag is required: `pyproject.toml` points `pythonpat
 - `scripts/cfs_cli.py` does not import (it uses `typer` with undefined names and references removed commands). Do not run or rely on it.
 
 CI (`.github/workflows/ci.yml`) runs these jobs:
-- `lint`: pre-commit;
+- `lint`: pre-commit (without ruff-check and gitleaks, which have their own jobs);
+- `ruff`: `tox -e lint`, ruff lint only (no format), annotations on the PR diff;
 - `tests`: `tox -e <env>` for 3.8 (the printer; end of life) and the supported CPythons, 3.11 to 3.15. 3.9 and 3.10 are end of life and not in the matrix;
 - `target-board`: `tox -e target`;
 - `reports`: combines coverage, writes the test table and coverage to the run summary, and uploads `coverage-report` (xml, md, html). Each test job uploads `reports-<env>`;

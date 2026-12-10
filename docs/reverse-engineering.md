@@ -144,3 +144,23 @@ Labels: **[log]** seen in capture, **[inf]** inferred.
 - **[inf] Meaning of 0x0C.** Box-side stop. Not yet known whether it means success (filament reached
   the target) or a fault. The driver still treats it as an error until a physical test shows which.
 - **[log] Rewind status 0x19.** `01 19 11` at 21:37:14 (rewind, no data). Not yet explained.
+
+## Buffer latch, rewind refusals and spool 1 re-insert (2026-12-10)
+
+Capture: `/root/cfs-capture/rewind-20261210.txt` (+ `.bin`), markers included. Labels: [log] from the capture, [user] from observation at the printer, [inf] inference.
+
+**Buffer held.**
+- [log] State reply `0a` byte 3 = `04` (buffer bit) with status `0x13` or `0x19`, from 00:14 onward. The buffer cleared (`00 00`, status `00`) at 00:21 and came back (`04`) after one rewind attempt.
+- [log] Rewind op 0 `11 01 00` (slot mask 01): reply `0x13` after 5.2 s at 00:21, then `0x03` on later tries. The box refuses while byte 3 is `04`.
+- [user] Manual tensioner release and hand-rewinding a few rounds did not clear the buffer bit (00:25, reply `0x03`, byte 3 still `04`).
+- [user] A physical pull from the downstream side is not an option (about 200 m of filament).
+
+**Spool 1 removed and re-inserted.**
+- [log] Presence `0x08` with payload `00` reply `0D` (slots 1, 3, 4) after the spool was removed. Slot 2 is empty, which matches the LEDs.
+- [user] Spool 1 LED blinks red. The box shows the slot as present while the spool is out.
+- [user] After inserting filament into slot 1 at 00:33, nothing happened: no feed, no LED change, presence still `0D`, state still `04`.
+- [inf] The box keeps its own state for slot 1 and the buffer and does not re-read the slot on insert. Re-reading is not something the driver can trigger.
+
+**Driver issue found.** `CFS_RUNOUT_STATUS` sends no payload to fn `0x08`, so the box answers status `01`. `CFS_FILAMENT_STATUS` sends payload `00` and is correct. Fix the runout command or remove it.
+
+**Vendor behaviour.** [user] The box does not respond to a spool insert while the buffer is held, and gives no way to clear it from the host that we have found. This is recorded as a vendor-side limitation of the CFS firmware, not a fault in the driver. It must be checked again after any firmware change.

@@ -14,6 +14,7 @@ Inserted:
 Stdlib only. Usage:
     python3 add_cfs_markers.py input.gcode output.gcode
 """
+
 import re
 import sys
 
@@ -50,7 +51,7 @@ def main(argv):
         print(__doc__)
         return 2
     src, dst = argv[1], argv[2]
-    with open(src, "r", encoding="utf-8", errors="replace") as f:
+    with open(src, encoding="utf-8", errors="replace") as f:
         lines = f.readlines()
     out, count = convert(lines)
     with open(dst, "w", encoding="utf-8") as f:

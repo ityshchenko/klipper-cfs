@@ -22,8 +22,8 @@ jobs:
     name: Lint (ruff, vermin 3.8)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: pre-commit
         # gitleaks has its own job below.
         env:
@@ -38,8 +38,8 @@ jobs:
       matrix:
         python: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: pytest
         run: uv run --python ${{ matrix.python }} --extra dev python -m pytest -q --override-ini=pythonpath=.
 
@@ -47,8 +47,8 @@ jobs:
     name: Target board (K1 Max, Python 3.8, printer packages)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Runtime imports and dependencies are available on the target
         run: uv run --no-project --python "$TARGET_PYTHON" python tools/check_target.py
       - name: Tests with the printer's package versions
@@ -61,8 +61,8 @@ jobs:
     name: Klipper config syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: check_klipper_cfg (Jinja2 as on the printer)
         run: >
           uv run --no-project --python "$TARGET_PYTHON"
@@ -73,10 +73,10 @@ jobs:
     name: Committed secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml

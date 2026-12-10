@@ -12,7 +12,7 @@ Tests (the `--override-ini` flag is required: `pyproject.toml` points `pythonpat
 ```
 
 - Setup: `uv sync --extra dev` (or `pip install -e ".[dev]"`). Runtime dependency is `pyserial`.
-- No build step and no lint/format config in the repo. Do not invent one.
+- No build step. Lint and format are configured: `ruff` (`[tool.ruff]` in `pyproject.toml`) and a `vermin` check for Python 3.8 API use, both run by pre-commit (`.pre-commit-config.yaml`). Install the hook once per clone with `pre-commit install` (`pre-commit` comes from the nix profile). Run all hooks with `pre-commit run --all-files`. The Python floor is 3.8 (the printer): bump `target-version` in `pyproject.toml` and `-t=3.8-` in `.pre-commit-config.yaml` together when that changes.
 - `scripts/cfs_cli.py` does not import (it uses `typer` with undefined names and references removed commands). Do not run or rely on it.
 
 Deploying to the printer (K1 Max, `root@drukarka.localdomain`; password is not stored in the repo):

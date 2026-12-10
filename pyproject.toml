@@ -3,7 +3,7 @@ name = "klipper-cfs"
 version = "0.1.0"
 description = "A Python module for controlling the Creality File System (CFS) from Klipper firmware"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.8"
 license = "GPL-3.0-or-later"
 license-files = ["LICEN[CS]E*"]
 authors = [
@@ -31,6 +31,7 @@ dev = [
     "typer>=0.12.0",
     "typing-extensions>=4.0.0; python_version < '3.9'",
     "pytest>=8.3.5",
+    "ruff==0.17.6",
 ]
 
 [build-system]
@@ -46,4 +47,17 @@ py-modules = ["creality_cfs"]
 [tool.pytest.ini_options]
 pythonpath = [
   "extras"
+]
+
+# Target is the printer's Python (3.8). Bump `target-version` when mainline
+# Klipper support raises the floor; that is the only place to change it.
+[tool.ruff]
+target-version = "py38"
+extend-exclude = [".junie", "dumps", "scripts/cfs_cli.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+  "E501",   # line length is handled by `ruff format`
+  "UP031",  # `%` formatting is fine; rewriting it is unsafe churn
 ]

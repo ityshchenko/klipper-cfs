@@ -69,6 +69,7 @@ def _runner(conn, temp=25.0, positions=None):
                 "position": [0, 0, 0, 0],
             },
             "cfs_positions": pos,
+            "gcode_button cfs_cut": {"state": "RELEASED"},
         },
     )
 
@@ -502,3 +503,120 @@ def test_change_refuses_unknown_filament_at_the_sensor(conn):
         r.run_delayed("_CFS_CHANGE_NEXT")
     assert st["change_stage"] == "" and st["error"] == "unknown_loaded"
     assert not [m for m in r.other if m.startswith("G1")]
+
+
+# --- cutter release after the cut ---------------------------------------------
+
+
+def _cut_switch(r, states):
+    """cfs_cut reads `states` in order, one per read; the last one repeats."""
+    seq = list(states)
+
+    def read():
+        return {"state": seq.pop(0) if len(seq) > 1 else seq[0]}
+
+    r.extra_status["gcode_button cfs_cut"] = read
+
+
+def _cut_runner(conn, states, **cut_params):
+    r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    _homed(r)
+    r.variables["CFS_STATE"]["cut_verified"] = True
+    r.variables["CFS_CUT_PARAMS"].update(cut_params)
+    _cut_switch(r, states)
+    return r
+
+
+def test_cut_released_at_precut_is_one_stroke(conn):
+    # [logic] Normal case: one stroke, the switch is read at PRECUT after a dwell.
+    r = _cut_runner(conn, ["RELEASED"])
+    r.run("CFS_CUT_FILAMENT")
+    assert r.other.count("G1 Y306.0 F7000.0") == 1
+    assert r.other.index("G4 P300") > r.other.index("G1 Y306.0 F7000.0")
+    assert "CFS_CUT_FILAMENT: 1 stroke(s), cfs_cut RELEASED at PRECUT." in r.messages
+    assert r.other[-1] == "SET_VELOCITY_LIMIT ACCEL=5000.0"
+
+
+def test_cut_still_pressed_at_precut_cuts_a_second_time(conn):
+    # [log] 2026-12-10 15:52: cfs_cut stayed PRESSED at PRECUT after the cut (spool 4,
+    # PETG). The macro bumps once more, PRECUT -> CUT -> PRECUT at cut_speed.
+    r = _cut_runner(conn, ["PRESSED", "RELEASED"])
+    r.run("CFS_CUT_FILAMENT")
+    assert r.other.count("G1 Y306.0 F7000.0") == 2
+    assert r.other.count("G1 Y230.0 F12000.0") == 3  # start, after each stroke
+    assert r.other.count("G4 P300") == 2
+    assert any("second stroke" in m for m in r.messages)
+    assert "CFS_CUT_FILAMENT: 2 stroke(s), cfs_cut RELEASED at PRECUT." in r.messages
+
+
+def test_cut_pressed_after_two_strokes_is_reported_not_failed(conn):
+    # [log] PRESSED at PRECUT can be normal until the retract frees the blade
+    # (2026-12-10 03:04), so the cut itself does not fail; the change checks later.
+    r = _cut_runner(conn, ["PRESSED"])
+    r.run("CFS_CUT_FILAMENT")
+    assert r.other.count("G1 Y306.0 F7000.0") == 2
+    assert "CFS_CUT_FILAMENT: 2 stroke(s), cfs_cut PRESSED at PRECUT." in r.messages
+
+
+def test_second_stroke_can_be_turned_off(conn):
+    r = _cut_runner(conn, ["PRESSED"], cut_second_stroke=False)
+    r.run("CFS_CUT_FILAMENT")
+    assert r.other.count("G1 Y306.0 F7000.0") == 1
+    assert "CFS_CUT_FILAMENT: 1 stroke(s), cfs_cut PRESSED at PRECUT." in r.messages
+
+
+def test_change_stops_before_rewind_when_cutter_still_pressed(conn):
+    # [log] 2026-12-10 15:53: switch still PRESSED after the cut and the 20 mm retract;
+    # the rewind (11 08 01) then failed with 0x19. Now no frame is sent.
+    conn._serial = CaptureSerial(conn, [])
+    r = _cut_runner(conn, ["PRESSED"])
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="rewind", change_spool=2, active_spool=4)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    with pytest.raises(MacroError, match="cfs_cut still PRESSED after the cut"):
+        r.run_delayed("_CFS_CHANGE_NEXT")
+    assert conn._serial.writes == []
+    assert st["change_stage"] == ""
+    assert st["error"] == "cut_not_released"
+    assert st["active_spool"] == 4
+
+
+def test_change_rewinds_when_cutter_released(conn):
+    # [dump] spool 4 rewind order (Cube capture 21:36:56), switch RELEASED.
+    conn._serial = CaptureSerial(
+        conn, SLOT4_REWIND[:2] + [("f70105ff1108015a", "f701030011ca")]
+    )
+    r = _cut_runner(conn, ["RELEASED"])
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="rewind", change_spool=2, active_spool=4)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert conn._serial.done()
+    assert st["change_stage"] == "park"
+    assert st["active_spool"] == 2
+
+
+def test_change_gate_can_be_turned_off(conn):
+    conn._serial = CaptureSerial(
+        conn, SLOT4_REWIND[:2] + [("f70105ff1108015a", "f701030011ca")]
+    )
+    r = _cut_runner(conn, ["PRESSED"])
+    r.variables["CFS_CHANGE_PARAMS"]["cut_release_required"] = False
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="rewind", change_spool=2, active_spool=4)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert conn._serial.done()
+
+
+def test_cut_stage_waits_after_the_retract(conn):
+    # [logic] The release event needs a moment after the retract before the
+    # rewind stage reads the switch.
+    conn._serial = CaptureSerial(conn, [])
+    r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="cut", change_spool=2, active_spool=4, cut_verified=True)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    retract = r.other.index("G1 E-20.0 F360.0")
+    assert r.other[retract + 1 : retract + 4] == ["G90", "M400", "G4 P300"]

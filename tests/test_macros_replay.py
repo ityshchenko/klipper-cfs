@@ -297,3 +297,49 @@ def test_change_feed_wait_failure_records_state(conn):
         r.run_delayed("_CFS_CHANGE_NEXT")
     assert st["change_stage"] == ""
     assert st["error"] == "feed_no_sensor"
+
+
+CHANGE_POSITIONS = {
+    "precut_x": 38.0,
+    "precut_y": 230.0,
+    "cut_x": 38.0,
+    "cut_y": 306.0,
+    "prechute_x": 185.0,
+    "prechute_y": 292.5,
+    "chute_x": 185.0,
+    "chute_y": 305.5,
+}
+
+
+def test_change_cut_stage_retracts_cut_piece_before_rewind(conn):
+    # [log] Stock retracts 20 mm at 360 mm/min after each cut (Cube klippy log
+    # 21:36:57). Test 2026-12-10 03:04: CFS_CUT_FILAMENT CUT_SPEED=7000, the cut
+    # switch stayed PRESSED until FILAMENT_RETRACT LENGTH=20 F=360, then the
+    # slot 2 rewind returned status 00. No bus frame is sent in this stage.
+    conn._serial = CaptureSerial(conn, [])
+    r = _runner(conn, temp=200.0, positions=CHANGE_POSITIONS)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="cut", change_spool=4, active_spool=2, cut_verified=True)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert conn._serial.writes == []
+    assert "G1 Y306.0 F7000.0" in r.other
+    cut = r.other.index("G1 Y306.0 F7000.0")
+    retract = r.other.index("G1 E-20.0 F360.0")
+    assert cut < retract
+    assert r.other[retract - 1] == "G91" and r.other[retract + 1] == "G90"
+    assert st["change_stage"] == "rewind"
+
+
+def test_change_cut_stage_cold_nozzle_skips_retract(conn):
+    # [logic] DONT_PURGE=1 test changes run cold; an E move would raise
+    # "Extrude below minimum temp" and leave the change half done.
+    conn._serial = CaptureSerial(conn, [])
+    r = _runner(conn, temp=25.0, positions=CHANGE_POSITIONS)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="cut", change_spool=4, active_spool=2, cut_verified=True)
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert not [m for m in r.other if m.startswith("G1 E")]
+    assert any("not retracted" in m for m in r.messages)
+    assert st["change_stage"] == "rewind"

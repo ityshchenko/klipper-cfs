@@ -15,7 +15,8 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 | Rewind (`_CFS_REWIND_SPOOL`) | **works for slots 2, 3 and 4; more testing needed.** The box ends the rewind by itself; the stop condition is not known | same capture |
 | Feed by length (`CFS_FEED LENGTH=`) | **not validated.** The unit of the box counter is not known. Do not use it for loading | — |
 | Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
-| Cut stroke, heating, purge, full tool change | not tested yet. Next step | — |
+| Cut with filament, retract, purge at the chute (`CFS_PURGE`) | **works** (PLA and PETG); purge size and timing to tune | `dumps/capture-2026-12-10-cut-purge-change-2-3-4/` |
+| Full tool change (`CFS_CHANGE_SPOOL`) | **works: 2 → 3 → 4 at 240 °C**; one EXTRUDE_ERR8 on a first load (see Known issues) | same capture |
 | `PAUSE` / `RESUME` / `CANCEL_PRINT` | broken: the factory macros still call `BOX_*` | `docs/printer-override.md` |
 
 Slot 1 on the test box is out of service (hardware fault or clog), so it was not tested.
@@ -122,7 +123,8 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 
 | Macro | What it does |
 |---|---|
-| `T0`..`T3`, `CFS_CHANGE_SPOOL SPOOL=n` | Tool change: cut, rewind the old spool, feed to the sensor, set print mode, purge. Not tested end to end yet |
+| `T0`..`T3`, `CFS_CHANGE_SPOOL SPOOL=n` | Tool change: cut, retract 20 mm, rewind the old spool, feed to the sensor, set print mode, `CFS_PURGE`. If the active spool is unknown (after a restart) it asks the box which slot is in the path (`08 01`); with nothing loaded it is a first load from any spool. Does not heat: set the temperature first |
+| `CFS_PURGE [LOAD=] [LEN=] [BUMPS=]` | At the chute: extrude `load_length` (120, sensor to nozzle) + `purge_length` (20), wait `purge_dwell`, bump PRECHUTE → CHUTE `chute_bumps` times at the cut speed. Variables in `CFS_CHANGE_PARAMS` |
 | `FEED_TO_SENSOR SPOOL=n [SENSOR=filament_sensor_2] [CAP=2500]` | One feed that stops on the extruder sensor. `CAP` is only a safety limit (the tubes are about 2 m) |
 | `_CFS_REWIND_SPOOL SPOOL=n`, `REWIND_ACTIVE_SPOOL`, `CFS_UNLOAD_ALL` | Rewind: IDLE, then `11 <m> 00`, then `11 <m> 01` |
 | `CFS_CHECK_CUTTER`, `CFS_CUT_FILAMENT` | Cutter bumper check, then the cut stroke (refused until the check passes this boot) |
@@ -139,6 +141,11 @@ Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
 - **The box loses its bus address after a CFS power loss.** It then answers only the A1 broadcast.
   The stock A0 frame (`f7fe1000a0015c5130031491b0154c303933c1` for this box's UID) assigns address 01
   again. The driver does not do this yet: send it with `CFS_SEND_HEX`.
+- **EXTRUDE_ERR8 (`0x0C`) on a load** when the filament reaches the toolhead late (once in 7 loads,
+  on a cut tip). Stock waits for the sensor and goes on; the driver stops with an error. Run
+  `RESET_CFS_ERROR` and check the sensor. Analysis and fix plan: `docs/extrude-err8.md`.
+- After a Klipper restart `CFS_STATE.active_spool` is 0. The tool change reads the loaded slot from
+  the box, but `FEED_ACTIVE_SPOOL` / `REWIND_ACTIVE_SPOOL` need `SET_ACTIVE_SPOOL` first.
 - The box does not answer the heartbeat while the host polls a feed. The driver skips the heartbeat
   during a feed (fixed 2026-12-10, after the heartbeat had closed the port mid-feed).
 - The factory macros in `gcode_macro.cfg` still call removed `BOX_*` commands.
@@ -161,8 +168,10 @@ Tests replay captured frames through a mock serial port. `tests/macro_runner.py`
 - [x] Spool presence, connections bank, buffer state, measuring wheel (read-only)
 - [x] Cutter bumper check
 - [x] Feed to the extruder sensor and rewind, slots 2–4 (done; more testing needed: repeated runs, slot 1 after repair)
-- [ ] Cut stroke with filament, heating, purge 20 mm into the chute (next)
-- [ ] Full tool change (PLA slot 2 → PETG slot 4)
+- [x] Cut stroke with filament, retract, purge into the chute with bumps (done; tune purge size and dwell)
+- [x] Full tool change, slots 2 → 3 → 4 (done; more testing needed)
+- [ ] Recover from EXTRUDE_ERR8 like stock (late sensor, then retry loop), see `docs/extrude-err8.md`
+- [ ] Tool change inside a real print (OrcaSlicer change G-code, temperatures, Z hop)
 - [ ] Re-assign the box address automatically after a power loss (A1 → A0)
 - [ ] Validate the feed counter unit, so `CFS_FEED LENGTH=` can be used
 - [ ] Rewind stop condition; measuring-wheel handoff

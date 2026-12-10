@@ -11,7 +11,7 @@ Nothing in this test addresses slot 1.
 
 - Nozzle cold. No homing, no head motion, no heater command.
 - One step at a time. The person at the printer says OK before each step that moves filament.
-- Do not use: `T0`..`T3`, `CFS_CHANGE_SPOOL` (the first load starts from spool 1), `CFS_UNLOAD_ALL`
+- Do not use: `T0`..`T3`, `CFS_CHANGE_SPOOL` (at the time its first load started from spool 1; fixed later), `CFS_UNLOAD_ALL`
   (it picks the lowest spool present, which is slot 1), `CFS_AUTO_REFILL_ON` / `OFF` and any
   `CFS_SET_PRE_LOADING MASK=15` (all slots), or `CFS_FEED LENGTH=` for loading.
 - **Feed length is not validated.** The box reports a length counter (sub 05 float). Its unit is

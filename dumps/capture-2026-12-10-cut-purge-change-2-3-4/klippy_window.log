@@ -1,0 +1,126 @@
+[INFO] 2026-12-10 02:48:15,217 [root] [klippy:run:265] Start printer at Thu Dec 10 02:48:15 2026 (1796863695.2 7409.3)
+[INFO] 2026-12-10 02:48:28,211 [root] [creality_cfs:_do_connect:722] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 02:48:28,836 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1965140864
+[INFO] 2026-12-10 02:48:28,837 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1965140864
+[INFO] 2026-12-10 02:48:29,646 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:709549609
+[WARNING] 2026-12-10 02:48:29,658 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 02:48:29,668 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 02:48:30,790 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:709549957
+[INFO] 2026-12-10 02:48:30,791 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:709549957
+[INFO] 2026-12-10 03:01:32,016 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'HOME_XY'},id:1926034096
+[INFO] 2026-12-10 03:01:32,024 [root] [gcode:respond_info:332] x_axes is NULL
+[INFO] 2026-12-10 03:01:32,044 [root] [gcode:respond_info:332] move xy
+[INFO] 2026-12-10 03:01:58,184 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_CHECK_CUTTER'},id:1926034552
+[INFO] 2026-12-10 03:02:03,059 [root] [gcode:respond_info:332] CFS_CHECK_CUTTER: cfs_cut PRESSED at CUT. Cutter OK for this boot. Head at PRECUT.
+[INFO] 2026-12-10 03:02:16,459 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SAFE_MOVE X=185 Y=292.5'},id:1926034624
+[INFO] 2026-12-10 03:02:18,941 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M109 S200'},id:1926036688
+[INFO] 2026-12-10 03:03:17,328 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FEED_TO_SENSOR SPOOL=2 SENSOR=filament_sensor_2 CAP=2500'},id:1926034096
+[INFO] 2026-12-10 03:03:17,334 [root] [gcode:respond_info:332] Active spool: 2
+[INFO] 2026-12-10 03:03:32,708 [root] [gcode:respond_info:332] cfs: feed slot 2 ended by sensor, counter moved 1397.18 (unit not validated)
+[INFO] 2026-12-10 03:03:32,725 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 2 reached filament_sensor_2. Box counter moved 1397.18 (unit not validated).
+[INFO] 2026-12-10 03:03:34,062 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SET_PRINT_MODE SPOOL=2'},id:1926035608
+[INFO] 2026-12-10 03:03:34,242 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=2 tx=F70105FF040200BD rx=F701030004A1
+[INFO] 2026-12-10 03:03:47,230 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SAFE_MOVE X=185 Y=305.5'},id:1926034696
+[INFO] 2026-12-10 03:03:50,402 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FILAMENT_EXTRUDE LENGTH=50'},id:1926034168
+[INFO] 2026-12-10 03:04:01,839 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FILAMENT_EXTRUDE LENGTH=50'},id:1926034120
+[INFO] 2026-12-10 03:04:13,562 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FILAMENT_EXTRUDE LENGTH=20'},id:1926034696
+[INFO] 2026-12-10 03:04:18,047 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926035752
+[INFO] 2026-12-10 03:04:18,110 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050019 status=0x00 OK state=0 state_name=middle
+[INFO] 2026-12-10 03:04:19,254 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FILAMENT_EXTRUDE LENGTH=20'},id:1926033544
+[INFO] 2026-12-10 03:04:23,752 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926035920
+[INFO] 2026-12-10 03:04:23,878 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050019 status=0x00 OK state=0 state_name=middle
+[INFO] 2026-12-10 03:04:23,991 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926035920
+[INFO] 2026-12-10 03:04:24,134 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000EC50B296768 distance=-2226.587646484375
+[INFO] 2026-12-10 03:04:38,761 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_CUT_FILAMENT CUT_SPEED=7000'},id:1926036688
+[INFO] 2026-12-10 03:05:04,319 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FILAMENT_RETRACT LENGTH=20 F=360'},id:1926036376
+[INFO] 2026-12-10 03:05:18,946 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': '_CFS_REWIND_SPOOL SPOOL=2'},id:1926035032
+[INFO] 2026-12-10 03:05:19,038 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-10 03:05:19,782 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 0 ok
+[INFO] 2026-12-10 03:05:38,320 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 1 ok
+[INFO] 2026-12-10 03:05:39,721 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926034744
+[INFO] 2026-12-10 03:05:39,823 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050217 status=0x00 OK state=2 state_name=empty
+[INFO] 2026-12-10 03:05:39,928 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_MEASURING_WHEEL'},id:1926034696
+[INFO] 2026-12-10 03:05:40,073 [root] [gcode:respond_info:332] cfs_measuring_wheel raw=F70107000EC2DA174488 distance=-109.04544067382812
+[INFO] 2026-12-10 03:05:40,255 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS'},id:1926036064
+[INFO] 2026-12-10 03:05:40,324 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F7010400080FDD', 'status_code': 0, 'data_hex': '0F', 'material_bitmask': 15, 'loaded_spools': '1,2,3,4'}
+[INFO] 2026-12-10 03:05:40,461 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926037000
+[INFO] 2026-12-10 03:05:40,584 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-10 03:05:54,007 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S0'},id:1926034288
+[INFO] 2026-12-10 03:17:12,753 [root] [klippy:run:265] Start printer at Thu Dec 10 03:17:12 2026 (1796865432.8 9146.9)
+[INFO] 2026-12-10 03:17:26,802 [root] [creality_cfs:_do_connect:722] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 03:17:27,664 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1965139952
+[INFO] 2026-12-10 03:17:27,665 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1965139952
+[INFO] 2026-12-10 03:17:28,192 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:448101366
+[WARNING] 2026-12-10 03:17:28,198 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 03:17:28,204 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 03:17:29,319 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:448101661
+[INFO] 2026-12-10 03:17:29,320 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:448101661
+[INFO] 2026-12-10 03:17:47,584 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'HOME_XY'},id:1926035320
+[INFO] 2026-12-10 03:17:47,593 [root] [gcode:respond_info:332] x_axes is NULL
+[INFO] 2026-12-10 03:17:47,613 [root] [gcode:respond_info:332] move xy
+[INFO] 2026-12-10 03:18:15,086 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_CHECK_CUTTER'},id:1926036376
+[INFO] 2026-12-10 03:18:22,052 [root] [gcode:respond_info:332] CFS_CHECK_CUTTER: cfs_cut PRESSED at CUT. Cutter OK for this boot. Head at PRECUT.
+[INFO] 2026-12-10 03:18:35,232 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SAFE_MOVE X=185 Y=292.5'},id:1926033832
+[INFO] 2026-12-10 03:18:37,804 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M109 S200'},id:1926033712
+[INFO] 2026-12-10 03:19:28,085 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'FEED_TO_SENSOR SPOOL=2 SENSOR=filament_sensor_2 CAP=2500'},id:1926033760
+[INFO] 2026-12-10 03:19:28,093 [root] [gcode:respond_info:332] Active spool: 2
+[WARNING] 2026-12-10 03:19:44,411 [root] [gcode:_respond_error:355] cfs feed failed (status), counter moved 1397.84 of 2500.00 (unit not validated): reply status 0x0C EXTRUDE_ERR8
+[WARNING] 2026-12-10 03:19:44,415 [root] [gcode:_respond_error:355] cfs feed failed (status), counter moved 1397.84 of 2500.00 (unit not validated): reply status 0x0C EXTRUDE_ERR8
+[ERROR] 2026-12-10 03:19:44,448 [root] [gcode_macro:render:72] {"code":"key165", "msg": "Error evaluating 'gcode_macro _CFS_FAIL:gcode': gcode.CommandError: FEED_TO_SENSOR: spool 2 stopped by 'status' before filament_sensor_2. Driver error: feed status: reply status 0x0C EXTRUDE_ERR8. Check the path, then RESET_CFS_ERROR.
+[WARNING] 2026-12-10 03:19:44,462 [root] [gcode:_respond_error:355] {"code":"key165", "msg": "Error evaluating 'gcode_macro _CFS_FAIL:gcode': gcode.CommandError: FEED_TO_SENSOR: spool 2 stopped by 'status' before filament_sensor_2. Driver error: feed status: reply status 0x0C EXTRUDE_ERR8. Check the path, then RESET_CFS_ERROR.
+[ERROR] 2026-12-10 03:19:44,473 [root] [delayed_gcode:_gcode_timer_event:36] Script running error
+[INFO] 2026-12-10 03:19:47,272 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SET_PRINT_MODE SPOOL=2'},id:1926035248
+[INFO] 2026-12-10 03:19:47,410 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=2 tx=F70105FF040200BD rx=F701030004A1
+[INFO] 2026-12-10 03:19:48,527 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_PURGE'},id:1926037048
+[INFO] 2026-12-10 03:19:48,535 [root] [gcode:respond_info:332] CFS_PURGE: 140.0 mm (load 120.0 + purge 20.0), 2 bumps
+[INFO] 2026-12-10 03:20:21,228 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926035752
+[INFO] 2026-12-10 03:20:21,493 [root] [gcode:respond_info:332] cfs_buffer raw=F7010400050019 status=0x00 OK state=0 state_name=middle
+[INFO] 2026-12-10 03:21:08,953 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_STATUS'},id:1926034552
+[INFO] 2026-12-10 03:21:08,955 [root] [gcode:respond_info:332] cfs: {'name': 'creality_cfs', 'connected': True, 'serial': '/tmp/cfs_virt', 'baud': 230400, 'last_rx': 'F7011100A201005C5130031491B0154C303933FD', 'last_error': '', 'heartbeat_misses': 0, 'error_state': 'feed status: reply status 0x0C EXTRUDE_ERR8', 'last_status': '0x00 OK', 'buffer_state': 0}
+[INFO] 2026-12-10 03:21:09,047 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOGUS_CMD_XYZ'},id:1926037240
+[WARNING] 2026-12-10 03:21:09,052 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOGUS_CMD_XYZ", "values": ["BOGUS_CMD_XYZ"]}
+[INFO] 2026-12-10 03:24:39,550 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'RESET_CFS_ERROR'},id:1926036448
+[INFO] 2026-12-10 03:24:39,553 [root] [gcode:respond_info:332] CFS error state cleared.
+[INFO] 2026-12-10 03:24:39,558 [root] [gcode:respond_info:332] cfs: error cleared (was: feed status: reply status 0x0C EXTRUDE_ERR8)
+[INFO] 2026-12-10 03:24:39,747 [root] [gcode:respond_info:332] cfs: box set idle, error cleared (was: None)
+[INFO] 2026-12-10 03:24:39,837 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_SET_PRINT_MODE SPOOL=2'},id:1926035848
+[INFO] 2026-12-10 03:24:39,995 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=2 tx=F70105FF040200BD rx=F701030004A1
+[INFO] 2026-12-10 03:24:40,082 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M109 S240'},id:1926036448
+[INFO] 2026-12-10 03:25:11,879 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_CHANGE_SPOOL SPOOL=3'},id:1926034528
+[INFO] 2026-12-10 03:25:22,657 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-10 03:25:23,907 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 0 ok
+[INFO] 2026-12-10 03:25:42,200 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 1 ok
+[INFO] 2026-12-10 03:25:42,204 [root] [gcode:respond_info:332] Active spool: 3
+[INFO] 2026-12-10 03:25:44,714 [root] [gcode:respond_info:332] Active spool: 3
+[INFO] 2026-12-10 03:26:00,080 [root] [gcode:respond_info:332] cfs: feed slot 3 ended by sensor, counter moved 1384.98 (unit not validated)
+[INFO] 2026-12-10 03:26:00,087 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 3 reached filament_sensor_2. Box counter moved 1384.98 (unit not validated).
+[INFO] 2026-12-10 03:26:00,250 [root] [creality_cfs:_wait_for_reply:530] cfs: skipped frame F701030010CD while waiting for fn 0x04
+[INFO] 2026-12-10 03:26:00,253 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=4 tx=F70105FF040400C3 rx=F701030004A1
+[INFO] 2026-12-10 03:26:00,271 [root] [gcode:respond_info:332] CFS_PURGE: 140.0 mm (load 120.0 + purge 20.0), 2 bumps
+[INFO] 2026-12-10 03:26:32,593 [root] [gcode:respond_info:332] CFS_CHANGE_SPOOL: spool 3 ready at the extruder.
+[INFO] 2026-12-10 03:26:57,096 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_CHANGE_SPOOL SPOOL=4'},id:1926036736
+[INFO] 2026-12-10 03:27:07,658 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-10 03:27:08,916 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 0 ok
+[INFO] 2026-12-10 03:27:34,714 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 1 ok
+[INFO] 2026-12-10 03:27:34,718 [root] [gcode:respond_info:332] Active spool: 4
+[INFO] 2026-12-10 03:27:37,208 [root] [gcode:respond_info:332] Active spool: 4
+[INFO] 2026-12-10 03:27:52,535 [root] [gcode:respond_info:332] cfs: feed slot 4 ended by sensor, counter moved 1411.06 (unit not validated)
+[INFO] 2026-12-10 03:27:52,545 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 4 reached filament_sensor_2. Box counter moved 1411.06 (unit not validated).
+[INFO] 2026-12-10 03:27:52,758 [root] [creality_cfs:_wait_for_reply:530] cfs: skipped frame F701030010CD while waiting for fn 0x04
+[INFO] 2026-12-10 03:27:52,759 [root] [gcode:respond_info:332] cfs_box_mode mode=PRINT mask=8 tx=F70105FF0408003F rx=F701030004A1
+[INFO] 2026-12-10 03:27:52,788 [root] [gcode:respond_info:332] CFS_PURGE: 140.0 mm (load 120.0 + purge 20.0), 2 bumps
+[INFO] 2026-12-10 03:28:25,303 [root] [gcode:respond_info:332] CFS_CHANGE_SPOOL: spool 4 ready at the extruder.
+[INFO] 2026-12-10 03:28:38,197 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'M104 S0'},id:1926034840
+[INFO] 2026-12-10 03:28:38,276 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_BUFFER_STATUS'},id:1926034888
+[INFO] 2026-12-10 03:28:38,406 [root] [gcode:respond_info:332] cfs_buffer raw=F701040005011E status=0x00 OK state=1 state_name=full
+[INFO] 2026-12-10 03:28:38,600 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'CFS_FILAMENT_STATUS DATA_HEX=01'},id:1926034072
+[INFO] 2026-12-10 03:28:38,666 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000808C8', 'status_code': 0, 'data_hex': '08', 'material_bitmask': 8, 'loaded_spools': '4'}
+[INFO] 2026-12-10 03:31:08,297 [root] [klippy:run:265] Start printer at Thu Dec 10 03:31:08 2026 (1796866268.3 9982.5)
+[INFO] 2026-12-10 03:31:22,469 [root] [creality_cfs:_do_connect:722] cfs: connected to /tmp/cfs_virt @ 230400
+[INFO] 2026-12-10 03:31:23,144 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:1926036736
+[INFO] 2026-12-10 03:31:23,145 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:1926036736
+[INFO] 2026-12-10 03:31:23,464 [root] [webhooks:_process_request:260] webhooks: method:gcode/script,received {'script': 'BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE\nBOX_ENABLE_AUTO_REFILL ENABLE=1'},id:283429451
+[WARNING] 2026-12-10 03:31:23,469 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_SET_PRE_LOADING", "values": ["BOX_SET_PRE_LOADING ACTION=OPEN POWER_ON=DISABLE"]}
+[WARNING] 2026-12-10 03:31:23,474 [root] [gcode:_respond_error:355] {"code":"key61, "msg":"Unknown command:BOX_ENABLE_AUTO_REFILL", "values": ["BOX_ENABLE_AUTO_REFILL ENABLE=1"]}
+[INFO] 2026-12-10 03:31:24,599 [root] [webhooks:_process_request:260] webhooks: method:gcode/subscribe_output,received {'response_template': {'method': 'process_gcode_response'}},id:283429806
+[INFO] 2026-12-10 03:31:24,600 [root] [webhooks:_process_request:262] webhooks: method:gcode/subscribe_output,finished {'response_template': {'method': 'process_gcode_response'}},id:283429806

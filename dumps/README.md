@@ -9,6 +9,7 @@ Every fact is labelled [log] (seen in the capture or the Klipper log) or [inf] (
 | `capture-2026-12-08-cube-orca-t-sequence/` | Stock firmware: OrcaSlicer print with T0–T3 tool changes; slot 2 feed failure |
 | `capture-2026-12-10-night-rewind-readdress/` | This driver: slot 1 rewind failure, CFS power reset, box loses its address |
 | `capture-2026-12-10-feed-spools-2-4/` | This driver: feed to the extruder sensor and rewind, slots 2, 3 and 4 |
+| `capture-2026-12-10-cut-purge-change-2-3-4/` | This driver: cut with filament, purge at the chute, tool changes 2 → 3 → 4, one EXTRUDE_ERR8 |
 | `filament_change_log_single_cfs.txt` | Older stock-firmware Klipper log of a filament change |
 
 ## How to capture

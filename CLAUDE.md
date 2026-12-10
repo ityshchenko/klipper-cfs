@@ -47,6 +47,8 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
    - `CFS_STATE` holds the active slot, cut flags and probe state as gcode variables.
    - Tool change: `T0`..`T3` call `CFS_CHANGE_SPOOL`. A change to the already-active slot is a no-op. The first load (no active slot) skips the cut and rewind. Heating is not done here. OrcaSlicer's tool-change G-code sets temperatures.
    - Cut: `[gcode_button cfs_cut]` reads the factory cutter endstop on `nozzle_mcu:PA8`. `CFS_CHECK_CUTTER` moves PRECUT → CUT and checks the bumper is pressed there, then sets `CFS_STATE.cut_verified`. `CFS_CUT_FILAMENT` refuses until that check has passed this boot (see `docs/cut-sequence.md`). Positions come from `[cfs_positions]` (`extras/cfs_positions.py`, `CFS_TEACH_POS`).
+   - Tool change stages (`_CFS_CHANGE_NEXT`): detect (only when `active_spool` is 0: `08 01` → `printer.creality_cfs.path_spool`), start, cut (`CFS_CUT_FILAMENT`, then retract `cut_retract` 20 mm at 360 like stock, because the blade stays in the cut until then), rewind, park (PRECHUTE; Z only if homed), feed, feed_wait, purge (`CFS_PURGE`), done. Spool materials on the test box: 2 PLA (200 °C), 3 and 4 PETG (240 °C).
+   - `CFS_SAFE_MOVE` backs off to `precut_y - 30` only when X travels. PRECUT/CUT and PRECHUTE/CHUTE share X.
    - Loading uses `FEED_TO_SENSOR` (one `CFS_FEED ... SENSOR=filament_sensor_2`, `CAP=2500` as a safety limit; the tubes are about 2 m). **The box feed counter is not validated** (unit unknown), so do not load with `CFS_FEED LENGTH=`.
    - In a macro, `action_raise_error` aborts the whole template before any line runs (Klipper renders it first). So use `_CFS_FAIL MSG=...` as the last line when earlier lines must run.
    - `config/start_print.cfg` is a Klipper-docs style `START_PRINT`. `END_PRINT` in `cfs_macros.cfg` has no box calls.
@@ -65,6 +67,8 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 - The slot byte is a bitmask (`01 02 04 08` for slots 1-4). The 1-based reading was wrong for slots 3 and 4.
 - Feed: start `10 <mask> 00 00` (reply `00`), poll `10 <mask> 05 00` (reply status + float32 length), stop `10 <mask> 06 00` (reply `f701030010cd`, status 00 with no data; the driver does not wait for it). A sensor-stopped load sends `06` with no `04` before it. The poll counter moves about 155 units/s; its unit is not validated.
 - Rewind `11 <mask> <op>`, op 00 and 01 seen. The box ends the rewind by itself (op 01 replies after 17–25 s); the condition is unknown. Stock sends box mode IDLE `04 00 01` before every rewind. Afterwards the connections bank `08 01` reads `00` (it reads the slot mask while that slot's filament is in the shared path).
+- Reply status `0x0C` (EXTRUDE_ERR8) during a feed is the box stopping because the filament did not reach the toolhead in time. Stock waits about 8 s for the sensor and goes on. See `docs/extrude-err8.md`; the driver does not recover yet.
+- The sub 05 feed counter is the measuring wheel reading (cumulative, not reset per feed). Compare deltas.
 - `08` needs a bank byte: `08 00` material presence, `08 01` connections. With no data it replies PARAMS_ERR.
 - `0x04` is box mode (`00 01` IDLE, `<mask> 00` PRINT), `0x05` is buffer state, `0x0F` is tighten, `0x0D` is pre-loading. The old readings (`0x03`, `0x0F` buffer, `0x40`) were wrong. See `docs/comparison-k1c-cfs-klipper.md`.
 - `A0`-`A3` requests use status `00`, not `FF`.

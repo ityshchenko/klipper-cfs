@@ -98,9 +98,22 @@ They are not part of the `config/*.cfg` deploy. Deploying them replaces the two 
   puts the X/Y TMC2209 drivers in stealthChop and scales max velocity, acceleration,
   accel_to_decel and square corner velocity by `variable_factor` (0.65). It wraps
   `SET_VELOCITY_LIMIT` and `M204`, so the values the slicer sends during the print are scaled too.
-  `ENABLE=0` puts back spreadCycle and the requested limits. The CFS cut and tool change save the
-  requested accel and velocity, not the scaled toolhead value, so their restore is not scaled
-  twice. Motor currents are never changed. Sensorless homing (`sensorless.cfg`) stays the
+  `ENABLE=0` puts back spreadCycle and the requested limits. Motor currents are never changed, and
+  the extruder never goes into stealthChop (`_QUIET_MODE_APPLY` skips it; `[tmc2209 extruder]` keeps
+  `stealthchop_threshold: 0`).
+- The CFS cutter check, cut, purge and tool change run at the requested acceleration and speed even
+  in quiet mode, so the cut keeps its force and the filament does not jam. `_CFS_FULL_LIMITS`
+  holds the scaling off for the macro that took it (a cut inside a change keeps the change's
+  hold). `CFS_CHANGE_ABORT`, `RESUME` and `CANCEL_PRINT` release a hold a failed step left on. The
+  macros save the requested accel and velocity, not the scaled toolhead value. The drivers stay in
+  stealthChop.
+- With quiet mode on and `CFS_CUT_PARAMS.quiet_rehome_y: 1` (default 0), Y is homed again after the
+  cutter check and the cut (in a tool change after the 20 mm retract), in case pushing the lever in
+  stealthChop cost a step. Before the factory `G28 Y` it lifts Z by `rehome_y_lift` (2 mm, Z homed
+  only), because Y homing crosses the bed. Afterwards it puts back the speed factor (`G28` runs
+  `M220 S100`) and Y's stealthChop (homing restores spreadCycle), and returns to the saved
+  position. The factory `G28 Y` homes Y twice with 2 s dwells and reloads the `default` bed mesh;
+  about 7 s per change. Sensorless homing (`sensorless.cfg`) stays the
   only place a current may change, and only while homing. Homing returns the drivers to spreadCycle
   (this fork's `tmc.py` writes back the config value at the end of each homing move) [code], so
   `START_PRINT` applies quiet mode again after homing. `tests/test_k1max_clean.py` checks that no

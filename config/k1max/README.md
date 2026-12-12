@@ -15,7 +15,9 @@ deploy. The differences and the deploy steps are in `docs/printer-override.md`,
   pressure advance) for a Marlin-flavor slicer profile. Not needed with Orca's Klipper flavor.
 - `quiet_mode.cfg`: `QUIET_MODE ENABLE=1|0`, X/Y TMC2209 in stealthChop and the motion limits
   (velocity, accel, accel_to_decel, square corner velocity) at 0.65 of the requested ones, also for
-  later `SET_VELOCITY_LIMIT` / `M204`. No motor current change.
+  later `SET_VELOCITY_LIMIT` / `M204`. The CFS macros keep the requested limits for the cut, check,
+  purge and change, and can home Y again after a cut (`CFS_CUT_PARAMS.quiet_rehome_y`). The extruder
+  never goes into stealthChop. No motor current change.
 - Slicer settings: `docs/orca-slicer.md`. `PAUSE` / `RESUME` / `CANCEL_PRINT` are in `../print_control.cfg`.
 - Keep `printer_params.cfg` included: `SET_VELOCITY_LIMIT` needs its `[custom_macro]`.
 

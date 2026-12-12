@@ -152,7 +152,10 @@ def test_no_config_changes_motor_current():
     paths = sorted(glob.glob(os.path.join(cfg.ROOT, "config", "*.cfg")))
     paths += sorted(glob.glob(os.path.join(K1MAX, "*.cfg")))
     for path in paths:
-        assert "SET_TMC_CURRENT" not in _code(path), path
+        code = _code(path)
+        assert "SET_TMC_CURRENT" not in code, path
+        # The extruder stays in spreadCycle: no driver field writes to it at all.
+        assert not re.search(r"SET_TMC_FIELD[^\n]*STEPPER=extruder", code), path
 
 
 def _status(**extra):

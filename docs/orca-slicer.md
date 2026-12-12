@@ -106,3 +106,4 @@ controller.
   `SET_VELOCITY_LIMIT` and `M204` Orca writes. Feed rates below the scaled max velocity (520 mm/s)
   are not slowed: lower the print speeds in the process, or set a speed factor with `M220`.
   `START_PRINT` applies the drivers again after homing, because homing puts them back in spreadCycle.
+  The CFS cut, purge and tool change still run at the full requested limits.

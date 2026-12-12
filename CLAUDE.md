@@ -13,6 +13,7 @@ config/                    Klipper configs copied to the printer
   cfs_active.cfg             the include printer.cfg uses instead of box.cfg
   cfs_tools.cfg              T0..T3 (optional include; leave out with Happy Hare)
   start_print.cfg            START_PRINT / END_PRINT slicer hooks (optional include)
+  print_control.cfg          PAUSE / RESUME / CANCEL_PRINT on Klipper pause_resume, [firmware_retraction] (optional include)
   test_extrusion.cfg
 tests/                     pytest; serial is stubbed; frames replayed from dumps/
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor
@@ -122,7 +123,8 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 
 2. **Macros, `config/cfs_macros.cfg`** (Klipper `gcode_macro` / `delayed_gcode` / `gcode_button`). Motion, cutting and tool-change logic lives here, not in the driver:
    - `CFS_STATE` holds the active slot, cut flags and probe state as gcode variables.
-   - Names: every command and macro starts with `CFS_` / `_CFS_`, except `START_PRINT`, `END_PRINT` and `T0`..`T3` (`tests/test_names.py`). Moonraker's Spoolman `SET_ACTIVE_SPOOL ID=` is not ours; ours is `CFS_SET_ACTIVE_SPOOL SPOOL=`.
+   - Names: every command and macro starts with `CFS_` / `_CFS_`, except `START_PRINT`, `END_PRINT`, `T0`..`T3` and the `PAUSE`/`RESUME`/`CANCEL_PRINT` wrappers (`tests/test_names.py`).
+   - Print control: `config/print_control.cfg` wraps Klipper's `pause_resume` (the factory macros call box commands that are gone). `_CFS_FAIL` pauses a running print before it raises. The change turns runout off for `CFS_CHANGE_PARAMS.runout_sensors` while it runs (`_CFS_RUNOUT_SENSORS`); detection still works. Audit of Klipper commands on the K1: `docs/klipper-builtins.md`. Moonraker's Spoolman `SET_ACTIVE_SPOOL ID=` is not ours; ours is `CFS_SET_ACTIVE_SPOOL SPOOL=`.
    - Tool change: `T0`..`T3` (`config/cfs_tools.cfg`) call `CFS_CHANGE_SPOOL`. A change to the already-active slot is a no-op. With no active slot (for example after a restart) the box connections bank tells which slot is loaded. With nothing loaded it is a first load from any slot, with no cut and no rewind. Heating is not done here: OrcaSlicer's tool-change G-code sets the temperatures, and in manual tests you heat first. Tested on the printer 2026-12-10: changes 2 → 3 → 4 at 240 °C (`dumps/capture-2026-12-10-cut-purge-change-2-3-4/`).
    - `CFS_PURGE`: at the chute, extrude `load_length` (120, sensor to nozzle) + `purge_length` (20), wait `purge_dwell`, then bump `chute_bumps` times. All are variables in `CFS_CHANGE_PARAMS`, to tune.
    - Cut: `[gcode_button cfs_cut]` reads the factory cutter endstop on `nozzle_mcu:PA8`. `CFS_CHECK_CUTTER` moves PRECUT → CUT and checks the bumper is pressed there, then sets `CFS_STATE.cut_verified`. `CFS_CUT_FILAMENT` refuses until that check has passed this boot (see `docs/cut-sequence.md`). Positions come from `[cfs_positions]` (`extras/cfs_positions.py`, `CFS_TEACH_POS`).

@@ -91,6 +91,10 @@ class _Printer:
             raise AttributeError(name)
         return self._runner.status(name)
 
+    def __contains__(self, name):
+        # Klipper's GetStatusWrapper: True when the printer object exists.
+        return self._runner.has(name)
+
 
 class MacroRunner:
     def __init__(self, conn, status=None):
@@ -130,6 +134,15 @@ class MacroRunner:
                     self.delayed[name] = self.env.from_string(
                         parser.get(section, "gcode")
                     )
+
+    def has(self, name):
+        if name.startswith("gcode_macro "):
+            return name.split(None, 1)[1].upper() in self.variables
+        return (
+            name in self.extra_status
+            or name in self.conn.printer.objects
+            or name == "creality_cfs"
+        )
 
     def status(self, name):
         if name.startswith("gcode_macro "):

@@ -8,7 +8,7 @@ What is running on the K1 Max now, and how to get back to the factory setup.
 |---|---|
 | `/usr/share/klipper/klippy/extras/creality_cfs.py` | Added (copy of `extras/creality_cfs.py`) |
 | `/usr/data/printer_data/config/printer.cfg` | `[include box.cfg]` replaced by `[include cfs_active.cfg]`. The stale `#*# [auto_addr]` block in the SAVE_CONFIG section was removed (it made Klipper load `auto_addr`, which needs `serial_485`) |
-| `/usr/data/printer_data/config/gcode_macro.cfg` | Stock `START_PRINT` and `END_PRINT` blocks removed (they are defined in `start_print.cfg` and `cfs_macros.cfg`) |
+| `/usr/data/printer_data/config/gcode_macro.cfg` | Stock `START_PRINT` and `END_PRINT` blocks removed (both are in `start_print.cfg` now) |
 | `/usr/data/printer_data/config/cfs_active.cfg` | New. Includes the three CFS files below |
 | `/usr/data/printer_data/config/creality_cfs.cfg` | New (`config/creality_cfs.cfg`) |
 | `/usr/data/printer_data/config/cfs_macros.cfg` | New (`config/cfs_macros.cfg`) |
@@ -27,10 +27,11 @@ directory and are not loaded.
 
 ## Known gaps with this setup
 
-- `CANCEL_PRINT` still calls `END_PRINT_NO_M84`, which calls `BOX_END`. Cancelling a print will
-  error until the stock macro is replaced.
-- `PAUSE`, `RESUME` and `PRINT_PREPARED` still call box macros or set the removed `START_PRINT`
-  variable. They fail if used.
+- `PAUSE`, `RESUME` and `CANCEL_PRINT`: the factory macros call box commands that are gone
+  (`DO_AFTER_PAUSE`, `BOX_ERROR_CLEAR`, `BOX_RESUME_EXTRUDE`, `END_PRINT_NO_M84` → `BOX_END`), so
+  resume and cancel fail. `config/print_control.cfg` (2026-12-12, not deployed yet) replaces them
+  with Klipper-only versions; see "Print control edits" below and `docs/klipper-builtins.md`.
+  `PRINT_PREPARED` works since `START_PRINT` defines `variable_prepare`.
 - `CFS_CUT_FILAMENT` raises an error until the cut stroke is verified (see `docs/cut-sequence.md`).
   Any tool change after the first one stops there, by design.
 - `CFS_FEED_ACTIVE_SPOOL` feeds by length (default `CFS_STATE.feed_length`). The box counter unit is
@@ -38,6 +39,19 @@ directory and are not loaded.
   `filament_sensor_2` (tested on slots 2 to 4, 2026-12-10).
 - Rewind: the box ends op 1 by itself (17 to 25 s). `_CFS_REWIND_SPOOL` does not check the
   sensors afterwards. `CFS_FILAMENT_STATUS DATA_HEX=01` reading `00` shows the shared path is clear.
+
+## Print control edits (with `print_control.cfg`, 2026-12-12)
+
+Two printer files need a hand edit when `print_control.cfg` is deployed (back them up first):
+
+1. `gcode_macro.cfg`: remove the factory `[gcode_macro PAUSE]`, `[gcode_macro RESUME]` and
+   `[gcode_macro CANCEL_PRINT]` blocks. `cfs_active.cfg` is included after `gcode_macro.cfg`, so
+   ours would win anyway (Klipper merges sections with the same name and the later options win),
+   but the factory `variable_*` lines would stay merged in.
+2. `printer.cfg`, `[filament_switch_sensor filament_sensor_2]`: delete the last `runout_gcode` line,
+   `BOX_CHECK_MATERIAL_REFILL` (box command, gone). This cannot be done from an include: that
+   section comes after `[include cfs_active.cfg]` in `printer.cfg`, so its options win. The rest of
+   the factory runout gcode (message, `G0 E30` when hot) stays.
 
 ## How to revert
 

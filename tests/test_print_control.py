@@ -1,0 +1,203 @@
+"""[logic] PAUSE / RESUME / CANCEL_PRINT / END_PRINT (config/print_control.cfg,
+config/start_print.cfg) run with Klipper commands only, and the CFS change keeps
+runout off while it cuts and rewinds. No capture: these send no CFS frames."""
+
+import sys
+import types
+
+import pytest
+
+serial_stub = types.ModuleType("serial")
+serial_stub.Serial = object
+serial_stub.SerialException = Exception
+sys.modules.setdefault("serial", serial_stub)
+
+from extras.creality_cfs import CfsConnection  # noqa: E402
+from tests.capture_replay import FakeSensor  # noqa: E402
+from tests.macro_runner import MacroError, MacroRunner  # noqa: E402
+from tests.test_structures import DummyConfig  # noqa: E402
+
+# Commands that exist only with the Creality blobs or the factory macros.
+FACTORY = (
+    "BOX_",
+    "DO_AFTER_PAUSE",
+    "END_PRINT_POINT",
+    "END_PRINT_NO_M84",
+    "M107 P",
+    "PRINTER_PARAM",
+)
+
+
+@pytest.fixture
+def conn():
+    c = CfsConnection(DummyConfig())
+    c._connected = True
+    c.printer.objects["filament_switch_sensor filament_sensor_2"] = FakeSensor()
+    return c
+
+
+def _runner(
+    conn,
+    paused=False,
+    printing=True,
+    homed="xyz",
+    pos=(150.0, 150.0, 5.0),
+    temp=220.0,
+    target=220.0,
+):
+    return MacroRunner(
+        conn,
+        status={
+            "extruder": {
+                "temperature": temp,
+                "target": target,
+                "can_extrude": temp >= 170,
+            },
+            "toolhead": {
+                "homed_axes": homed,
+                "position": [pos[0], pos[1], pos[2], 0.0],
+                "axis_maximum": {"x": 306.5, "y": 307.5, "z": 305.0},
+                "max_accel": 5000.0,
+                "max_velocity": 300.0,
+            },
+            "pause_resume": {"is_paused": paused},
+            "print_stats": {
+                "state": "paused" if paused else ("printing" if printing else "standby")
+            },
+            "configfile": {
+                "settings": {
+                    "printer": {"max_accel": 20000.0},
+                    "extruder": {"min_extrude_temp": 170.0},
+                }
+            },
+            "cfs_positions": {
+                "precut_x": 38.0,
+                "precut_y": 230.0,
+                "cut_x": 38.0,
+                "cut_y": 306.0,
+                "prechute_x": 185.0,
+                "prechute_y": 292.5,
+                "chute_x": 185.0,
+                "chute_y": 305.5,
+            },
+            "output_pin fan0": {"value": 1.0},
+            "output_pin fan1": {"value": 0.5},
+            "output_pin fan2": {"value": 0.0},
+            "filament_switch_sensor filament_sensor": {
+                "filament_detected": True,
+                "enabled": True,
+            },
+            "exclude_object": {},
+            "gcode_button cfs_cut": {"state": "RELEASED"},
+        },
+    )
+
+
+def _no_factory(lines):
+    bad = [line for line in lines if line.upper().startswith(FACTORY)]
+    assert bad == []
+
+
+def test_pause_saves_retracts_lifts_and_parks(conn):
+    r = _runner(conn)
+    r.run("PAUSE")
+    assert r.other[0] == "PAUSE_BASE"
+    assert "G1 E-1.0 F2100" in r.other
+    assert "G1 Z10.0 F600" in r.other
+    assert "G1 X296.5 Y153.75 F6000" in r.other  # factory point: X max - 10, Y middle
+    assert r.variables["PAUSE"]["saved_temp"] == 220.0
+    _no_factory(r.other)
+
+
+def test_pause_does_not_move_unhomed_axes_and_clamps_z(conn):
+    r = _runner(conn, homed="", pos=(0, 0, 0))
+    r.run("PAUSE")
+    assert not [line for line in r.other if line.startswith(("G1 X", "G1 Z"))]
+    r = _runner(conn, pos=(150.0, 150.0, 300.0))
+    r.run("PAUSE")
+    assert "G1 Z5.0 F600" in r.other  # 305 - 300
+
+
+def test_pause_when_paused_does_nothing(conn):
+    r = _runner(conn, paused=True)
+    r.run("PAUSE")
+    assert r.other == []
+
+
+def test_resume_reheats_backs_off_the_chute_and_unretracts(conn):
+    r = _runner(conn, paused=True, pos=(185.0, 292.5, 15.0), temp=150.0, target=0.0)
+    r.variables["PAUSE"]["saved_temp"] = 240.0
+    r.run("RESUME VELOCITY=100")
+    assert r.other[0] == "M109 S240.0"
+    assert "G1 Y200.0 F6000" in r.other  # precut_y - 30
+    assert r.other.index("G1 E1.0 F2100") > r.other.index("M109 S240.0")
+    assert r.other[-1] == "RESUME_BASE VELOCITY=100"
+    _no_factory(r.other)
+
+
+def test_resume_when_not_paused_does_nothing(conn):
+    r = _runner(conn)
+    r.run("RESUME")
+    assert r.other == []
+
+
+def test_cancel_stops_a_cfs_change_and_turns_runout_back_on(conn):
+    r = _runner(conn, paused=True)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="feed_wait", change_sensors_off=1)
+    r.run("CANCEL_PRINT")
+    assert st["change_stage"] == ""
+    assert st["change_sensors_off"] == 0
+    assert "SET_FILAMENT_SENSOR SENSOR=filament_sensor_2 ENABLE=1" in r.other
+    assert not [
+        line for line in r.other if line.startswith("G1 E-")
+    ]  # paused: no 2nd retract
+    assert "TURN_OFF_HEATERS" in r.other
+    assert r.other[-1] == "CANCEL_PRINT_BASE"
+    _no_factory(r.other)
+
+
+def test_end_print_uses_klipper_commands_only(conn):
+    r = _runner(conn)
+    r.run("END_PRINT")
+    for line in (
+        "TURN_OFF_HEATERS",
+        "SET_PIN PIN=fan0 VALUE=0",
+        "SET_PIN PIN=fan1 VALUE=0",
+        "SET_PIN PIN=fan2 VALUE=0",
+        "M220 S100",
+        "SET_VELOCITY_LIMIT ACCEL=20000.0",
+        "EXCLUDE_OBJECT_RESET",
+    ):
+        assert line in r.other
+    assert r.other[-1] == "M84"
+    _no_factory(r.other)
+
+
+def test_failed_cfs_step_pauses_a_running_print(conn):
+    r = _runner(conn)
+    with pytest.raises(MacroError, match="boom"):
+        r.run('_CFS_FAIL MSG="boom"')
+    assert "PAUSE_BASE" in r.other
+
+
+def test_failed_cfs_step_outside_a_print_only_raises(conn):
+    r = _runner(conn, printing=False)
+    with pytest.raises(MacroError, match="boom"):
+        r.run('_CFS_FAIL MSG="boom"')
+    assert "PAUSE_BASE" not in r.other
+
+
+def test_change_turns_runout_off_and_back_on(conn):
+    # The change starts with runout off for both sensors and turns it on at the end.
+    r = _runner(conn)
+    r.variables["CFS_STATE"]["active_spool"] = 3
+    r.run("CFS_CHANGE_SPOOL SPOOL=4 DONT_PURGE=1")
+    assert "SET_FILAMENT_SENSOR SENSOR=filament_sensor ENABLE=0" in r.other
+    assert "SET_FILAMENT_SENSOR SENSOR=filament_sensor_2 ENABLE=0" in r.other
+    assert r.variables["CFS_STATE"]["change_sensors_off"] == 1
+    r.variables["CFS_STATE"]["change_stage"] = "done"
+    r.scheduled["_CFS_CHANGE_NEXT"] = 0.1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert "SET_FILAMENT_SENSOR SENSOR=filament_sensor_2 ENABLE=1" in r.other
+    assert r.variables["CFS_STATE"]["change_sensors_off"] == 0

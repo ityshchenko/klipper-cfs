@@ -48,11 +48,25 @@ class DummyGcode:
         self.mux.setdefault((cmd, key), {})[value] = fn
 
 
+class DummyHeaters:
+    def __init__(self):
+        self.sensor_factories = {}
+
+    def add_sensor_factory(self, sensor_type, factory):
+        self.sensor_factories[sensor_type] = factory
+
+
 class DummyPrinter:
     def __init__(self):
         self.reactor = DummyReactor()
         self.objects = {}
         self.gcode = DummyGcode()
+        self.heaters = DummyHeaters()
+
+    def load_object(self, _config, name):
+        if name == "heaters":
+            return self.heaters
+        return self.objects[name]
 
     def add_object(self, name, obj):
         self.objects[name] = obj

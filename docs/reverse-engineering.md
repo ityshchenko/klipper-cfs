@@ -103,7 +103,7 @@ Command table, with confidence:
 | 0x04 | `00 01`, `08 00` | none, or 3 bytes | Box mode: `00 01` = IDLE, `<mask> 00` = PRINT for that slot. Corrected 2026-12-10, see the addendum below (was "select spool") |
 | 0x05 | none | `00` | Buffer state: 0 middle, 1 full, 2 empty. Corrected 2026-12-10 (was "unknown status read") |
 | 0x08 | `01`, `00` | `0f`, `00` | Filament presence bitmask, `0f` = slots 0-3 (medium). Upstream: data `00` = MATERIAL bank, `01` = CONNECTIONS bank |
-| 0x0a | none | `1c 14 00 00` (most), `1c 14 00 02`, `1c 14 08 00` | Box state, 4 bytes. Changes during feed and rewind. Field meanings unknown |
+| 0x0a | none | `1a 1c 00 02`, `1a 1c 00 04`, `18 1e 00 00` | **[log] byte 0 = box temperature in C, byte 1 = relative humidity in %**: `1a 1c` = 26 C / 28 % against the box screen (2026-12-12 22:08, [user]); all captures read 24-28 C and 20-30 %. [log] byte 3 bit `04` is set whenever the reply status is an error (`08 0b 0c 51`); the reply status itself is the box's latched error (`0C` after a failed load, `13` after a failed rewind). [inf] byte 2 is a slot mask (`01`-`10` seen during feeds and rewinds). Status `30` replies carry `00 01 00 00` / `00 02 00 00`, not these fields. Read by the driver every `box_info_interval` (`CFS_BOX_INFO`) |
 | 0x0d | `0f 01` | none | Pre-loading `[mask, action]`, action CLOSE 0 / OPEN 1 / RUN 2 / TIGHT 3. Corrected 2026-12-10 (was "unknown") |
 | 0x0f | `01`, `00` | none | Tighten-up enable. Corrected 2026-12-10 (was "buffer state") |
 | 0x10 | `08 <sub> 00` | `00` or float32 BE | Feed / measure. Sub 00 = start, 04 and 06 = no reply, 05 = read length float |

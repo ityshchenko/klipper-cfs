@@ -144,11 +144,15 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 | `CFS_RESET_ERROR` | Clears the driver error latch |
 | `CFS_CONNECT`, `CFS_DISCONNECT`, `CFS_QUERY FN= DATA_HEX=`, `CFS_SEND_HEX` | Low-level, for exploring the protocol |
 | `CFS_DEBUG_DUMP [ENABLE=0/1]`, `CFS_DUMP_MARK TEXT=` | RS485 debug dump: state, on/off at runtime, markers |
+| `CFS_BOX_INFO [ADDR=]` | Box temperature (°C), humidity (%RH) and the box's own status from fn `0x0A`. The heartbeat reads it every `box_info_interval` (10 s) |
 | `CFS_ADDRESS [ADDR=]` | Give a box that lost its address (after a power loss) its address again: A1 broadcast, then A0. The heartbeat does this by itself (`auto_address`) |
 
 `printer.creality_cfs` exposes `connected`, `error_state`, `buffer_state`, `feed_active`,
 `last_feed_reason`, `last_feed_length` (unvalidated unit), `spool1_detected`..`spool4_detected`,
-`debug_dump`, `debug_dump_file`, `box_uid`, `readdress_count` and `last_readdress_age`.
+`debug_dump`, `debug_dump_file`, `box_uid`, `readdress_count`, `last_readdress_age`,
+`box_temperature`, `box_humidity`, `box_info_status`, `box_info_raw` and `box_info_age`. The box
+temperature is also the Klipper sensor `temperature_sensor cfs_box` (`sensor_type: creality_cfs`,
+after `[creality_cfs]`), so Mainsail and Fluidd chart it.
 
 ## Macros (`config/cfs_macros.cfg`)
 
@@ -242,7 +246,8 @@ Tests replay captured frames through a mock serial port. `tests/macro_runner.py`
 - [x] Re-assign the box address automatically after a power loss (A1 → A0), checked in three power-cycle cases
 - [ ] Validate the feed counter unit, so `CFS_FEED LENGTH=` can be used
 - [ ] Rewind stop condition; measuring-wheel handoff
-- [ ] Humidity and temperature, RFID
+- [x] Box temperature and humidity (fn `0x0A`, checked against the box screen), as `temperature_sensor cfs_box`
+- [ ] RFID
 - [ ] More than one box
 - [ ] `PAUSE` / `RESUME` / `CANCEL_PRINT` without `BOX_*` calls; pause on runout
 - [ ] Slot 1 hardware repair on the test box

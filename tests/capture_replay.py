@@ -166,3 +166,12 @@ ERR8_SLOT2_LOAD_1212 = [
     ("f70106ff100205003f", "f7010700104414e703ca"),  # 595.61
     ("f70106ff100205003f", "f70107001043732b085b"),  # 21:26:36.702 243.17
 ]
+# fn 0x0A box info (temperature, humidity). Request f70103ff0a5c, no data.
+BOX_INFO_REQ = "f70103ff0a5c"
+# Cube capture 2026-12-08 21:48:26.982: 1a 1c 00 02, status 00 (26 C, 28 %).
+BOX_INFO_OK = [(BOX_INFO_REQ, "f70107000a1a1c000263")]
+# debug_dump 2026-12-12 22:08:41: 1a 1c 00 04, status 0x0C after the failed load;
+# the box screen showed 26 C and 28 % (user).
+BOX_INFO_ERR8 = [(BOX_INFO_REQ, "f701070c0a1a1c00049a")]
+# Cube capture 21:39:11.060: status 0x30, data 00 02 00 00 (not temperature).
+BOX_INFO_30 = [(BOX_INFO_REQ, "f70107300a00020000bd")]

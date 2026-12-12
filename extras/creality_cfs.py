@@ -119,6 +119,61 @@ def split_frames(buf):
     return frames, buf, dropped
 
 
+def parse_box_info(status, data):
+    """fn 0x0A reply -> {temperature, humidity, flags, error_flag} or None.
+
+    [log] byte 0 is the box temperature in C and byte 1 the relative humidity in %:
+    1a 1c = 26 C / 28 % against the box screen (2026-12-12 22:08); 24-27 C and
+    27-30 % in all captures. [log] byte 3 bit 0x04 is set whenever the reply
+    status is an error (08, 0b, 0c, 51). [inf] byte 2 is a slot mask (01-10 seen).
+    Status 0x30 replies carry 00 01 00 00 / 00 02 00 00, not these fields (Cube
+    capture 2026-12-08 21:39:11), so they give None. Unsigned bytes: no reading
+    below 0 C has been seen.
+    """
+    if status == 0x30 or len(data) < 4:
+        return None
+    return {
+        "temperature": data[0],
+        "humidity": data[1],
+        "flags": data[2],
+        "error_flag": bool(data[3] & 0x04),
+    }
+
+
+class CfsBoxTemperature:
+    """Klipper temperature sensor (sensor_type: creality_cfs) fed by fn 0x0A.
+
+    [temperature_sensor cfs_box] with sensor_type creality_cfs, after
+    [creality_cfs] in the config. The value only changes when the driver reads
+    the box (box_info_interval); it is the last reading, held while the link
+    is down.
+    """
+
+    def __init__(self, conn, config):
+        self.conn = conn
+        self.callback = None
+        self.min_temp = self.max_temp = None
+        conn._box_sensors.append(self)
+
+    def setup_minmax(self, min_temp, max_temp):
+        self.min_temp, self.max_temp = min_temp, max_temp
+
+    def setup_callback(self, callback):
+        self.callback = callback
+
+    def get_report_time_delta(self):
+        return self.conn.box_info_interval or 10.0
+
+    def push(self, eventtime, temperature):
+        if self.callback is None:
+            return
+        mcu = self.conn.printer.lookup_object("mcu", None)
+        read_time = (
+            mcu.estimated_print_time(eventtime) if mcu is not None else eventtime
+        )
+        self.callback(read_time, float(temperature))
+
+
 def run_feed(
     start,
     poll,
@@ -633,6 +688,25 @@ class CfsConnection:
         self._presence_mask = None
         self._presence_time = None
         self._presence_next = 0.0
+        # Box temperature and humidity (fn 0x0A, parse_box_info). The stock host
+        # reads it about every 4 s. Read every box_info_interval seconds from the
+        # heartbeat; 0 disables it.
+        self.box_info_fn = config.getint(
+            "box_info_fn", default=0x0A, minval=0, maxval=0xFF
+        )
+        self.box_info_interval = config.getfloat(
+            "box_info_interval", default=10.0, minval=0.0
+        )
+        self._box_info = None
+        self._box_info_status = None
+        self._box_info_raw = None
+        self._box_info_time = None
+        self._box_info_next = 0.0
+        self._box_sensors = []
+        pheaters = self.printer.load_object(config, "heaters")
+        pheaters.add_sensor_factory(
+            "creality_cfs", lambda cfg: CfsBoxTemperature(self, cfg)
+        )
         # Last buffer byte from CFS_BUFFER_STATUS (0 middle, 1 full, 2 empty).
         self._buffer_state = None
         # Connections bank (08 01): mask of the slot whose filament is in the shared
@@ -759,6 +833,9 @@ class CfsConnection:
             "CFS_MEASURING_WHEEL",
             self.cmd_CFS_MEASURING_WHEEL,
             desc=self.cmd_CFS_MEASURING_WHEEL_help,
+        )
+        self.gcode.register_command(
+            "CFS_BOX_INFO", self.cmd_CFS_BOX_INFO, desc=self.cmd_CFS_BOX_INFO_help
         )
         self.gcode.register_command(
             "CFS_BUFFER_STATUS",
@@ -1167,6 +1244,7 @@ class CfsConnection:
             elif alive:
                 self._heartbeat_misses = 0
                 self._maybe_refresh_presence()
+                self._maybe_refresh_box_info()
             else:
                 self._heartbeat_misses += 1
                 logging.warning(
@@ -1277,6 +1355,60 @@ class CfsConnection:
         self._cache_presence(parsed["data"][0])
         return parsed["data"][0]
 
+    def _read_box_info(self, addr=None):
+        """Query fn box_info_fn, cache temperature and humidity. Raises on no reply."""
+        result = self._query_frame(
+            addr or self.default_addr, self.box_info_fn, b"", wait=True
+        )
+        parsed = result["parsed"]
+        now = self.reactor.monotonic()
+        self._box_info_status = parsed["status"]
+        self._box_info_raw = _to_hex(parsed["data"])
+        info = parse_box_info(parsed["status"], parsed["data"])
+        if info is not None:
+            self._box_info = info
+            self._box_info_time = now
+            for sensor in self._box_sensors:
+                sensor.push(now, info["temperature"])
+        return parsed["status"], info
+
+    def _maybe_refresh_box_info(self):
+        if (
+            self.box_info_interval <= 0.0
+            or self.reactor.monotonic() < self._box_info_next
+        ):
+            return
+        self._box_info_next = self.reactor.monotonic() + self.box_info_interval
+        try:
+            self._read_box_info()
+        except Exception as e:
+            logging.warning("cfs: box info read failed: %s", e)
+
+    cmd_CFS_BOX_INFO_help = (
+        "Read box temperature and humidity (fn 0x0A) and the box status. "
+        "Params: [ADDR=<1-255>]"
+    )
+
+    def cmd_CFS_BOX_INFO(self, gcmd):
+        self._require_connected(gcmd)
+        status, info = self._read_box_info(self._gcmd_addr(gcmd))
+        if info is None:
+            gcmd.respond_info(
+                "cfs: box info status %s, data %s (no temperature/humidity in it)"
+                % (status_name(status), self._box_info_raw)
+            )
+            return
+        gcmd.respond_info(
+            "cfs: box %d C, %d %%RH, status %s, flags %02X, raw %s"
+            % (
+                info["temperature"],
+                info["humidity"],
+                status_name(status),
+                info["flags"],
+                self._box_info_raw,
+            )
+        )
+
     def _maybe_refresh_presence(self):
         if (
             self.presence_interval <= 0.0
@@ -1313,6 +1445,21 @@ class CfsConnection:
             "last_feed_reason": self._last_feed["reason"],
             "last_feed_length": self._last_feed["length"],
             "last_feed_attempts": self._last_feed.get("attempts", 0),
+            "box_temperature": (
+                self._box_info["temperature"] if self._box_info else None
+            ),
+            "box_humidity": self._box_info["humidity"] if self._box_info else None,
+            "box_info_status": (
+                status_name(self._box_info_status)
+                if self._box_info_status is not None
+                else ""
+            ),
+            "box_info_raw": self._box_info_raw or "",
+            "box_info_age": (
+                round(self.reactor.monotonic() - self._box_info_time, 1)
+                if self._box_info_time is not None
+                else None
+            ),
             # From the last CFS_FILAMENT_STATUS DATA_HEX=01. path_spool is the
             # slot number for a single bit, 0 for an empty path, -1 otherwise.
             "path_mask": self._path_mask,

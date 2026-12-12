@@ -145,6 +145,14 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
   `box_state`, `address_timeout: 2.0`, and the cutter second stroke with the rewind gate. `serial:`
   is the by-id path. Klipper is ready, the box is connected with `box_state` 0, and the connections
   bank reads spool 4.
+- Deployed (2026-12-12 22:13): the driver and all `config/*.cfg` from commit `25ac8b3`, so the
+  `CFS_` renames, `cfs_tools.cfg`, the full-CAP retry fix and the box temperature/humidity. The
+  printer's `creality_cfs.cfg` matched the repo except for the new options, so the repo file was
+  copied. Checked: Klipper ready, `CFS_BOX_INFO` 26 C / 28 % (box screen: 26 C / 28 %),
+  `temperature_sensor cfs_box` in `heaters.available_sensors`, the reading refreshed by the
+  heartbeat about every 12 s, 0 heartbeat misses. Backup: `/usr/data/cfs-capture/backup-d98b3af/`.
+  Spool 2 is part-loaded after the failed load at 21:25 (`path_spool` 2, sensor off), and the box
+  still reports `0x0C` in the `0x0A` status.
 - Deployed (2026-12-12 20:55): the driver and `cfs_macros.cfg` from commit `d98b3af` (EXTRUDE_ERR8
   recovery, the path-spool fallback of `CFS_REWIND_ACTIVE_SPOOL` and `CFS_UNLOAD_ALL`). The printer's
   `creality_cfs.cfg` was not replaced (by-id `serial:`); `feed_late_sensor_time` and

@@ -145,8 +145,15 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
   `box_state`, `address_timeout: 2.0`, and the cutter second stroke with the rewind gate. `serial:`
   is the by-id path. Klipper is ready, the box is connected with `box_state` 0, and the connections
   bank reads spool 4.
+- Deployed (2026-12-12 20:55): the driver and `cfs_macros.cfg` from commit `d98b3af` (EXTRUDE_ERR8
+  recovery, the path-spool fallback of `REWIND_ACTIVE_SPOOL` and `CFS_UNLOAD_ALL`). The printer's
+  `creality_cfs.cfg` was not replaced (by-id `serial:`); `feed_late_sensor_time` and
+  `feed_retries` use the driver defaults (8.0, 1). Checked: Klipper ready, `box_state` 0, and
+  `REWIND_ACTIVE_SPOOL` with an empty path sent only `08 01` (reply `00`) and refused. Spool 4 was
+  rewound at 20:21 (stock frames, all status 00), so nothing is loaded. Backup of the replaced
+  files: `/usr/data/cfs-capture/backup-ff914b5/`.
 - Backup of the files replaced on 2026-12-10: `/usr/data/cfs-capture/backup-340a194/`
   (`creality_cfs.py`, `creality_cfs.cfg`, `cfs_macros.cfg` as deployed from `4205083`).
-- Spool 4 (PETG) is loaded in the toolhead, box in PRINT mode for slot 4, the connections bank reads `08`.
+- Spool 4 (PETG) was rewound on 2026-12-12; the connections bank reads `00`.
 - `[cfs_positions]`: PRECUT 38/230, CUT 38/306, PRECHUTE 185/292.5, CHUTE 185/305.5.
 

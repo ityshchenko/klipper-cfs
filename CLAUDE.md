@@ -19,6 +19,7 @@ config/                    Klipper configs copied to the printer
 tests/                     pytest; serial is stubbed; frames replayed from dumps/
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor
   macro_runner.py            renders config macros with Jinja2 like Klipper, runs CFS_* on the real driver
+  test_memory.py             old vs new split_frames/CRC, bounded rx queue
   test_structures.py         Dummy Klipper objects (DummyConfig, DummyPrinter, DummyCmd, ...)
 tools/
   cfs_serial_proxy.py        capture proxy, runs on the printer (stdlib, 3.8)

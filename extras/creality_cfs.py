@@ -4,13 +4,10 @@ This module intentionally implements only RS485 protocol operations for CFS.
 It does not invoke nozzle-cleaning, movement, or heater actions.
 """
 
-import binascii
-import gzip
 import logging
 import math
 import os
 import re
-import shutil
 import struct
 import threading
 import time
@@ -24,15 +21,29 @@ except ImportError:
 
 
 def _to_hex(data):
-    return binascii.hexlify(data).decode("ascii").upper()
+    return bytes(data).hex().upper()
 
 
-def _crc8(data):
-    crc = 0
-    for byte in data:
-        crc ^= byte
+def _crc8_table():
+    table = []
+    for value in range(256):
+        crc = value
         for _ in range(8):
             crc = ((crc << 1) ^ 0x07 if crc & 0x80 else crc << 1) & 0xFF
+        table.append(crc)
+    return tuple(table)
+
+
+# CRC-8, poly 0x07, init 0: one table lookup per byte instead of eight shifts.
+_CRC8_TABLE = _crc8_table()
+
+
+def _crc8(data, start=0, end=None):
+    """CRC over data[start:end] without copying the slice."""
+    table = _CRC8_TABLE
+    crc = 0
+    for index in range(start, len(data) if end is None else end):
+        crc = table[crc ^ data[index]]
     return crc
 
 
@@ -75,9 +86,27 @@ def _path_spool(mask):
     return -1
 
 
+# status_name() results, built once per code (at most 256 short strings).
+_STATUS_TEXT = {}
+
+
 def status_name(code):
     """'0x0C EXTRUDE_ERR8' style text for a reply status byte."""
-    return "0x%02X %s" % (code, STATUS_NAMES.get(code, "unknown"))
+    text = _STATUS_TEXT.get(code)
+    if text is None:
+        text = _STATUS_TEXT[code] = "0x%02X %s" % (
+            code,
+            STATUS_NAMES.get(code, "unknown"),
+        )
+    return text
+
+
+# "1,2,4" style text for each 4-slot mask, built once.
+_SLOT_MASK_TEXT = tuple(
+    ",".join(str(i + 1) for i in range(4) if mask & (1 << i)) or "none"
+    for mask in range(16)
+)
+_SPOOL_KEYS = tuple("spool%d_detected" % (i + 1) for i in range(4))
 
 
 def split_frames(buf):
@@ -87,36 +116,40 @@ def split_frames(buf):
     the next read. Bytes before an F7 header and frames with a bad CRC are
     dropped (counted in `dropped`) and the search resyncs on the next F7.
     Idea from the stream parser in tomaspakosta/k1c-cfs-klipper PR #1.
+
+    Scans by index: only the frames found and the rest are copied, not the
+    buffer once per dropped byte.
     """
-    buf = bytes(buf)
+    size = len(buf)
     frames = []
     dropped = 0
-    while buf:
-        start = buf.find(b"\xf7")
+    pos = 0
+    while pos < size:
+        start = buf.find(b"\xf7", pos)
         if start < 0:
-            dropped += len(buf)
-            buf = b""
+            dropped += size - pos
+            pos = size
             break
-        if start:
-            dropped += start
-            buf = buf[start:]
-        if len(buf) < 3:
+        dropped += start - pos
+        pos = start
+        if size - pos < 3:
             break
-        total = buf[2] + 3
-        if buf[2] < 3:
+        length = buf[pos + 2]
+        if length < 3:
             dropped += 1
-            buf = buf[1:]
+            pos += 1
             continue
-        if len(buf) < total:
+        total = length + 3
+        if size - pos < total:
             break
-        frame = buf[:total]
-        if _crc8(frame[2:-1]) == frame[-1]:
-            frames.append(frame)
-            buf = buf[total:]
+        end = pos + total
+        if _crc8(buf, pos + 2, end - 1) == buf[end - 1]:
+            frames.append(bytes(buf[pos:end]))
+            pos = end
         else:
             dropped += 1
-            buf = buf[1:]
-    return frames, buf, dropped
+            pos += 1
+    return frames, bytes(buf[pos:]), dropped
 
 
 def parse_box_info(status, data):
@@ -312,7 +345,10 @@ class CfsDumpWriter:
     OSError turns the dump off with one warning; it never reaches the driver.
     """
 
-    QUEUE_MAX = 20000
+    # Entries waiting for the writer thread, about 140 bytes each (tuple, time,
+    # frame bytes), so 2000 is under 300 KiB if the disk stalls; beyond that
+    # entries are dropped and counted ("# dropped N entries").
+    QUEUE_MAX = 2000
     _STOP = object()
 
     def __init__(
@@ -506,21 +542,33 @@ class CfsDumpWriter:
         """<chunk>.txt -> <chunk>.txt.gz. When that .gz exists (the same
         window written again after a clock jump or a restart), the text is
         appended as a second gzip member; gzip and zcat read both."""
+        # Imported here: only needed when a chunk is finished (every 6 h by default).
+        import gzip
+
         target = path + ".gz"
         tmp = target + ".tmp"
         with open(path, "rb") as src, gzip.open(tmp, "wb") as dst:
-            shutil.copyfileobj(src, dst)
+            _copy_file(src, dst)
         mtime = os.stat(path).st_mtime
         if os.path.exists(target):
             mtime = max(mtime, os.stat(target).st_mtime)
             with open(target, "ab") as dst, open(tmp, "rb") as src:
-                shutil.copyfileobj(src, dst)
+                _copy_file(src, dst)
             os.remove(tmp)
         else:
             os.rename(tmp, target)
         os.utime(target, (mtime, mtime))
         os.remove(path)
         return target
+
+
+def _copy_file(src, dst, chunk=16384):
+    """shutil.copyfileobj without importing shutil (it loads bz2 and lzma)."""
+    while True:
+        block = src.read(chunk)
+        if not block:
+            return
+        dst.write(block)
 
 
 class _DumpSerial:
@@ -578,6 +626,8 @@ class CfsSpoolSensor:
 
 
 class CfsConnection:
+    RX_QUEUE_MAX = 64
+
     def __init__(self, config):
         self.printer = config.get_printer()
         self.reactor = self.printer.get_reactor()
@@ -613,6 +663,7 @@ class CfsConnection:
             "address_timeout", default=2.0, above=0.0
         )
         self._box_uid = None
+        self._box_uid_hex = ""
         # Second data byte of A0-A3 replies (01 <state> + UID). 00 in every
         # capture except after a CFS-only power loss with the printer running
         # (2026-12-10 17:36): 01, red LEDs, and no function request answered
@@ -794,7 +845,11 @@ class CfsConnection:
             self.debug_dump.enable("(config)")
 
         self._serial = None
-        self._rx_queue = Queue()
+        # Frames from the reader thread. Every request clears it first, so only
+        # unsolicited frames (late or repeated replies) can pile up: bounded, the
+        # oldest is dropped.
+        self._rx_queue = Queue(maxsize=self.RX_QUEUE_MAX)
+        self._rx_dropped = 0
         self._rx_stop = threading.Event()
         self._rx_thread = None
         self._connected = False
@@ -946,14 +1001,16 @@ class CfsConnection:
                 break
             if data:
                 self._last_rx = data
-                frames, pending, dropped = split_frames(pending + data)
+                frames, pending, dropped = split_frames(
+                    pending + data if pending else data
+                )
                 if dropped:
                     logging.warning(
                         "cfs: dropped %d bytes that were not a valid frame", dropped
                     )
                 now = self.reactor.monotonic()
                 for frame in frames:
-                    self._rx_queue.put((now, frame))
+                    self._queue_rx(now, frame)
             elif pending:
                 # A read timed out with half a frame: the rest is not coming.
                 # Dropping it here stops it from swallowing the next reply.
@@ -964,6 +1021,24 @@ class CfsConnection:
             self._connected = False
             self._last_error = self._last_error or "serial reader stopped"
             logging.error("cfs: serial reader stopped, link marked down")
+
+    def _queue_rx(self, now, frame):
+        try:
+            self._rx_queue.put_nowait((now, frame))
+        except Full:
+            try:
+                self._rx_queue.get_nowait()
+            except Empty:
+                pass
+            self._rx_dropped += 1
+            if self._rx_dropped == 1 or self._rx_dropped % 1000 == 0:
+                logging.warning(
+                    "cfs: rx queue full, dropped %d old frame(s)", self._rx_dropped
+                )
+            try:
+                self._rx_queue.put_nowait((now, frame))
+            except Full:
+                pass
 
     def _clear_rx_queue(self):
         while True:
@@ -1047,7 +1122,7 @@ class CfsConnection:
         if len(data) < total:
             raise self.printer.command_error("short cfs frame")
         frame = data[:total]
-        check = _crc8(frame[2:-1])
+        check = _crc8(frame, 2, total - 1)
         if check != frame[-1]:
             raise self.printer.command_error(
                 "crc mismatch: %02X != %02X" % (check, frame[-1])
@@ -1094,11 +1169,7 @@ class CfsConnection:
         return 1 << (spool - 1)
 
     def _format_slot_mask(self, mask):
-        slots = []
-        for index in range(4):
-            if mask & (1 << index):
-                slots.append(str(index + 1))
-        return ",".join(slots) or "none"
+        return _SLOT_MASK_TEXT[mask & 0x0F]
 
     def _connect(self):
         if not self.auto_connect or self._connected:
@@ -1154,7 +1225,10 @@ class CfsConnection:
         # (captures 2026-12-08/10). The first byte is always 01, meaning unknown.
         if len(data) != 14:
             return None
-        self._box_uid = bytes(data[2:14])
+        uid = bytes(data[2:14])
+        if uid != self._box_uid:
+            self._box_uid = uid
+            self._box_uid_hex = _to_hex(uid)
         self._note_box_state(data[1])
         return self._box_uid
 
@@ -1494,7 +1568,7 @@ class CfsConnection:
             "path_spool": _path_spool(self._path_mask),
             "debug_dump": self.debug_dump.enabled,
             "debug_dump_file": self.debug_dump.file_path or "",
-            "box_uid": _to_hex(self._box_uid) if self._box_uid else "",
+            "box_uid": self._box_uid_hex,
             "box_state": self._box_state,
             "readdress_count": self._readdress_count,
             "last_readdress_age": (
@@ -1503,8 +1577,7 @@ class CfsConnection:
                 else None
             ),
         }
-        for index in range(4):
-            key = "spool%d_detected" % (index + 1)
+        for index, key in enumerate(_SPOOL_KEYS):
             status[key] = bool(mask & (1 << index)) if mask is not None else None
         return status
 
@@ -1530,7 +1603,7 @@ class CfsConnection:
                 status_name(self._last_status) if self._last_status is not None else ""
             ),
             "buffer_state": self._buffer_state,
-            "box_uid": _to_hex(self._box_uid) if self._box_uid else "",
+            "box_uid": self._box_uid_hex,
             "box_state": self._box_state,
             "readdress_count": self._readdress_count,
         }

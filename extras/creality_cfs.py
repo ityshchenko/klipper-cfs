@@ -154,6 +154,16 @@ class CfsBoxTemperature:
         self.callback = None
         self.min_temp = self.max_temp = None
         conn._box_sensors.append(self)
+        # Temporary display alias: Mainsail shows humidity under a temperature
+        # sensor only when an object "<type> <name>" exists for a type on its
+        # fixed list (src/store/variables.ts: aht10, bme280, htu21d, sht3x, ...).
+        # "sht3x <name>" carries the box temperature and humidity; it is not a
+        # real SHT3x. Empty disables it. Remove once Mainsail looks up the
+        # sensor_type (see docs/mainsail-humidity.md).
+        alias = config.get("humidity_object", "sht3x").strip()
+        if alias:
+            name = config.get_name().split()[-1]
+            conn.printer.add_object(alias + " " + name, CfsHumidityAlias(conn))
 
     def setup_minmax(self, min_temp, max_temp):
         self.min_temp, self.max_temp = min_temp, max_temp
@@ -172,6 +182,24 @@ class CfsBoxTemperature:
             mcu.estimated_print_time(eventtime) if mcu is not None else eventtime
         )
         self.callback(read_time, float(temperature))
+
+
+class CfsHumidityAlias:
+    """Status-only object with the box temperature and humidity (fn 0x0A), named
+    like a Klipper humidity sensor so Mainsail shows the humidity (see
+    CfsBoxTemperature). None until the first reading."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def get_status(self, eventtime=None):
+        info = self.conn._box_info
+        if info is None:
+            return {"temperature": None, "humidity": None}
+        return {
+            "temperature": float(info["temperature"]),
+            "humidity": float(info["humidity"]),
+        }
 
 
 def run_feed(

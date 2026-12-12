@@ -152,7 +152,10 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 `debug_dump`, `debug_dump_file`, `box_uid`, `readdress_count`, `last_readdress_age`,
 `box_temperature`, `box_humidity`, `box_info_status`, `box_info_raw` and `box_info_age`. The box
 temperature is also the Klipper sensor `temperature_sensor cfs_box` (`sensor_type: creality_cfs`,
-after `[creality_cfs]`), so Mainsail and Fluidd chart it.
+after `[creality_cfs]`), so Mainsail and Fluidd chart it. **Temporary:** the driver also registers
+`sht3x cfs_box` with the box temperature and humidity, only so that Mainsail shows the humidity in
+that row (it looks up a fixed list of sensor types). It is not a real SHT3x; `humidity_object:` in
+the sensor section changes or disables it. See `docs/mainsail-humidity.md`.
 
 ## Macros (`config/cfs_macros.cfg`)
 

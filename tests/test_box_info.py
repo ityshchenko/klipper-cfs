@@ -99,3 +99,37 @@ def test_temperature_sensor_gets_each_reading(conn):
     conn.cmd_CFS_BOX_INFO(DummyCmd({}))
     conn.cmd_CFS_BOX_INFO(DummyCmd({}))
     assert got == [26.0]  # the 0x30 reply pushes nothing
+
+
+class SensorConfig(DummyConfig):
+    """[temperature_sensor <name>] section as Klipper passes it to the factory."""
+
+    def __init__(self, name="cfs_box", **values):
+        super().__init__()
+        self.section = "temperature_sensor " + name
+        self.values = values
+
+    def get_name(self):
+        return self.section
+
+    def get(self, key, default=None):
+        return self.values.get(key, default)
+
+
+def test_humidity_alias_for_mainsail(conn):
+    # [dump] Mainsail shows extra keys of "sht3x <name>" under
+    # temperature_sensor <name>: the alias carries the 0x0A reading.
+    factory = conn.printer.heaters.sensor_factories["creality_cfs"]
+    factory(SensorConfig())
+    alias = conn.printer.objects["sht3x cfs_box"]
+    assert alias.get_status() == {"temperature": None, "humidity": None}
+    conn._serial = CaptureSerial(conn, BOX_INFO_OK)
+    conn.cmd_CFS_BOX_INFO(DummyCmd({}))
+    assert alias.get_status() == {"temperature": 26.0, "humidity": 28.0}
+
+
+def test_humidity_alias_can_be_turned_off(conn):
+    # [logic] humidity_object: (empty) registers no alias.
+    factory = conn.printer.heaters.sensor_factories["creality_cfs"]
+    factory(SensorConfig(humidity_object=""))
+    assert not [k for k in conn.printer.objects if k.startswith("sht3x")]

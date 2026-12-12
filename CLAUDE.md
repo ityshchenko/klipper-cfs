@@ -14,7 +14,7 @@ config/                    Klipper configs copied to the printer
   cfs_tools.cfg              T0..T3 (optional include; leave out with Happy Hare)
   start_print.cfg            START_PRINT / END_PRINT slicer hooks (optional include)
   print_control.cfg          PAUSE / RESUME / CANCEL_PRINT on Klipper pause_resume (optional include)
-  k1max/                     cleaned factory printer.cfg ([firmware_retraction]) and gcode_macro.cfg, no box calls; for review, not deployed with config/*.cfg
+  k1max/                     cleaned factory printer.cfg ([firmware_retraction]) and gcode_macro.cfg, no box calls, no screen-only macros; for review, not deployed with config/*.cfg
   test_extrusion.cfg
 tests/                     pytest; serial is stubbed; frames replayed from dumps/
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor
@@ -135,7 +135,7 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
    - In a macro, `action_raise_error` aborts the whole template before any line runs (Klipper renders it first). So use `_CFS_FAIL MSG=...` as the last line when earlier lines must run.
    - `config/start_print.cfg` is a Klipper-docs style `START_PRINT`. `END_PRINT` in `cfs_macros.cfg` has no box calls.
 
-3. **Printer integration** (`config/creality_cfs.cfg`, `config/cfs_active.cfg`, `docs/printer-override.md`). The factory macros in `gcode_macro.cfg` still reference `BOX_*` commands that no longer exist, so only the macros above are safe to call. `docs/printer-override.md` has the full list of printer changes and revert steps.
+3. **Printer integration** (prints start from Moonraker / Mainsail only; the Creality screen, `master-server`, is not used to print) (`config/creality_cfs.cfg`, `config/cfs_active.cfg`, `docs/printer-override.md`). The factory macros in `gcode_macro.cfg` still reference `BOX_*` commands that no longer exist, so only the macros above are safe to call. `docs/printer-override.md` has the full list of printer changes and revert steps.
 
 **Evidence and tests:**
 

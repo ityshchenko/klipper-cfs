@@ -63,17 +63,34 @@ They are not part of the `config/*.cfg` deploy. Deploying them replaces the two 
   `[firmware_retraction]` added (0.8 mm at 40 mm/s, to verify). Everything else is factory,
   including `prtouch_v2`. Keep the printer's own `SAVE_CONFIG` block when copying: the one in the repo
   is a snapshot.
-- `gcode_macro.cfg`: `PAUSE`, `RESUME`, `CANCEL_PRINT` (now in `print_control.cfg`),
-  `END_PRINT_NO_M84` and `END_PRINT_POINT` (box calls; only the factory `CANCEL_PRINT` used them) and
-  `WAIT_PAUSE` (only `box_wrapper` calls it) are removed. `END_PRINT_POINT_WITHOUT_LIFTING` reads
-  `PAUSE.retract` instead of the factory `PAUSE.extrude`.
-- Kept on purpose: macros called by name from `/usr/bin/master-server` (`ACCURATE_G28`, `G29`, `Qmode`,
-  `Qmode_exit`, `PRINT_PREPARED`, `WAIT_TEMP_END`, `QUIT_MATERIAL`, `PRINT_CALIBRATION`,
-  `LOAD_MATERIAL`, `INPUTSHAPER`, `FIRST_FLOOR_RESUME`) [strings] and from
-  `klippy/extras/virtual_sdcard.py` (`FIRST_FLOOR_PAUSE`, `END_PRINT_POINT_WITHOUT_LIFTING`) [code].
-  They use Klipper, `prtouch_v2` (`NOZZLE_CLEAR`, `ACCURATE_HOME_Z`) and Creality's Python extras
-  (`custom_macro`, `fan_feedback`, `CXSAVE_CONFIG` in `configfile.py`, `SET_QMODE_FLAG`). None of
-  these is a closed `.so`.
+- **Assumption: prints start from Moonraker / Mainsail only.** The Creality screen and app
+  (`/usr/bin/master-server`) do not start prints and are not supported for printing; macros that only
+  they call are removed.
+- `gcode_macro.cfg` keeps only what slicer G-code, Klipper, `sensorless.cfg` and
+  `klippy/extras/virtual_sdcard.py` call:
+  - `PRINTER_PARAM` (variables; `sensorless.cfg` homing and `M106` read them);
+  - `M106` / `M107` (the K1 has no `[fan]`; its fans are `output_pin fan0..fan2`). `M106` is the factory
+    mapping above each fan's minimum, without the quiet-mode branches;
+  - `M141`, `M205`, `M900` (slicer G-code);
+  - `END_PRINT_POINT_WITHOUT_LIFTING`: `virtual_sdcard.py` runs it at `END_PRINT` when Creality
+    time-lapse is on [code]; it reads `PAUSE.retract` instead of the factory `PAUSE.extrude`.
+- Removed from `gcode_macro.cfg`:
+  - box calls: `PAUSE`, `RESUME`, `CANCEL_PRINT` (now `print_control.cfg`), `END_PRINT_NO_M84`,
+    `END_PRINT_POINT`, `WAIT_PAUSE` (only `box_wrapper` calls it);
+  - screen-only, called by name from `master-server` [strings] or behind a parameter only the screen
+    sends: `Qmode`, `Qmode_exit` and the `M204` override (quiet mode; Klipper's own `M204` is used),
+    `LOAD_MATERIAL`, `QUIT_MATERIAL` and their fan/current helpers, `FIRST_FLOOR_PAUSE`,
+    `FIRST_FLOOR_RESUME`, `FIRST_FLOOR_PAUSE_POSITION` (`SDCARD_PRINT_FILE FIRST_FLOOR_PRINT=`, which
+    Moonraker never sends [code]), `PRINT_PREPARED`, `PRINT_PREPARE_CLEAR`, `PRINT_CALIBRATION`,
+    `G29`, `ACCURATE_G28`, `IF_NEED_HOME`, `INPUTSHAPER`, `BEDPID`, `TUNOFFINPUTSHAPER`,
+    `AUTOTUNE_SHAPERS`, `WAIT_TEMP_START`, `WAIT_TEMP_END`, `[delayed_gcode wait_temp]`. From Mainsail
+    use `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `PID_CALIBRATE HEATER=heater_bed TARGET=100` and
+    `SAVE_CONFIG`.
+- `printer_params.cfg` stays included: this fork's `SET_VELOCITY_LIMIT` (`klippy/toolhead.py`) looks
+  up the `[custom_macro]` object and fails without it [code]. With no `Qmode` macro and no
+  `SET_QMODE_FLAG`, its quiet-mode cap never applies.
+- `virtual_sdcard.py` turns `M600` in a print file into `PAUSE` [code], so it reaches
+  `print_control.cfg`.
 - Deploy (not done): back up both files, copy them over, paste the live `SAVE_CONFIG` block back into
   `printer.cfg`, restart Klipper, check `Printer is ready`.
 

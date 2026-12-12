@@ -176,6 +176,9 @@ the sensor section changes or disables it. See `docs/mainsail-humidity.md`.
 
 ### Compatibility: Spoolman, Happy Hare, Mainsail/Fluidd
 
+- **Prints start from Moonraker / Mainsail only.** The Creality screen and app (`master-server`)
+  are not used to start prints: they call the box commands this project replaces. The clean factory
+  files in `config/k1max/` drop the macros only the screen calls.
 - Every command and macro starts with `CFS_` (internal ones with `_CFS_`), except the slicer hooks
   `START_PRINT` / `END_PRINT` (`config/start_print.cfg`) and `T0`..`T3` (`config/cfs_tools.cfg`).
   Both files are optional includes in `cfs_active.cfg`. `tests/test_names.py` checks this.

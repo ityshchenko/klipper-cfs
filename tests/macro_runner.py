@@ -26,6 +26,7 @@ import jinja2
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG_GLOB = os.path.join(ROOT, "config", "*.cfg")
+TRADITIONAL = re.compile(r"^[A-Z][0-9]+(\.[0-9]+)?$")
 # Same pattern as klippy/gcode.py extended_r.
 EXTENDED_R = re.compile(
     r"^\s*(?:N[0-9]+\s*)?"
@@ -97,7 +98,7 @@ class _Printer:
 
 
 class MacroRunner:
-    def __init__(self, conn, status=None):
+    def __init__(self, conn, status=None, extra_paths=()):
         self.conn = conn
         self.extra_status = dict(status or {})
         self.env = jinja2.Environment(
@@ -109,10 +110,11 @@ class MacroRunner:
         self.scheduled = {}
         self.other = []
         self.messages = []
+        self.extra_paths = tuple(extra_paths)
         self._load()
 
     def _load(self):
-        for path in sorted(glob.glob(CFG_GLOB)):
+        for path in sorted(glob.glob(CFG_GLOB)) + list(self.extra_paths):
             parser = configparser.RawConfigParser(
                 strict=False, inline_comment_prefixes=(";", "#")
             )
@@ -206,6 +208,10 @@ class MacroRunner:
         ):
             params = {}
             for arg in shlex.split(m.group("args")):
+                if TRADITIONAL.match(cmd) and "=" not in arg:
+                    # klippy/gcode.py: G/M codes take letter-value words (M106 P1 S51).
+                    params[arg[0].upper()] = arg[1:]
+                    continue
                 key, _, value = arg.partition("=")
                 params[key.upper()] = value
         else:

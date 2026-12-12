@@ -45,6 +45,7 @@ and the Python sources and `.so` files in `/usr/share/klipper/klippy/`), with `b
 ## Clean factory files
 
 `config/k1max/printer.cfg` and `config/k1max/gcode_macro.cfg` are the two factory files with the
-box calls removed and `[firmware_retraction]` added, for review (not deployed). What changed and what
-was kept, with the callers found in `master-server` and `virtual_sdcard.py`:
+box calls removed and `[firmware_retraction]` added, for review (not deployed). Prints start from
+Moonraker / Mainsail only, never from the Creality screen (`master-server`), so the screen-only
+macros are removed too. What changed and what was kept:
 `docs/printer-override.md`, "Clean printer.cfg and gcode_macro.cfg".

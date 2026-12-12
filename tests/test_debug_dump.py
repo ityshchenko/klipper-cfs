@@ -79,7 +79,18 @@ def test_lines_use_the_proxy_format(tmp_path):
     assert os.path.basename(w.file_path) == "cfs_dump_2026-12-10_06.txt"
 
 
-def test_dump_decodes_like_the_proxy_capture(tmp_path):
+@pytest.fixture
+def printer_tz(monkeypatch):
+    """The capture's local time zone (the printer runs EET), so the stamps the
+    writer formats from the epochs match the proxy's, also on a UTC runner."""
+    monkeypatch.setenv("TZ", "EET-2EEST,M3.5.0/3,M10.5.0/4")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_dump_decodes_like_the_proxy_capture(tmp_path, printer_tz):
     # [dump] Replays the proxy capture of 2026-12-10 (feed spools 2-4) through
     # the writer with the captured times: decode_capture gives the same frames.
     with open(PROXY_CAPTURE) as f:

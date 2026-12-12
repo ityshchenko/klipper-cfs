@@ -145,6 +145,10 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
   `box_state`, `address_timeout: 2.0`, and the cutter second stroke with the rewind gate. `serial:`
   is the by-id path. Klipper is ready, the box is connected with `box_state` 0, and the connections
   bank reads spool 4.
+- Deployed (2026-12-12 22:40): the driver and `creality_cfs.cfg` from `ab0c059` (temporary
+  `sht3x cfs_box` humidity alias for Mainsail, `docs/mainsail-humidity.md`). Checked: Klipper
+  ready, Moonraker lists `sht3x cfs_box` = 27 C / 28 %, same as `temperature_sensor cfs_box` and
+  `printer.creality_cfs`. Not yet looked at in the Mainsail UI.
 - Deployed (2026-12-12 22:13): the driver and all `config/*.cfg` from commit `25ac8b3`, so the
   `CFS_` renames, `cfs_tools.cfg`, the full-CAP retry fix and the box temperature/humidity. The
   printer's `creality_cfs.cfg` matched the repo except for the new options, so the repo file was

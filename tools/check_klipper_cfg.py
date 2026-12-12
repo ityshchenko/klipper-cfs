@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static check of Klipper config files (default: config/*.cfg).
+"""Static check of Klipper config files (default: config/*.cfg and config/k1max/gcode_macro.cfg).
 
 Usage: python3 tools/check_klipper_cfg.py [FILE.cfg ...]
 
@@ -25,6 +25,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_GLOB = os.path.join(ROOT, "config", "*.cfg")
+# Cleaned factory macros for review (config/k1max/). Its printer.cfg includes files that live only
+# on the printer, so only gcode_macro.cfg is checked by default.
+EXTRA_DEFAULTS = (os.path.join(ROOT, "config", "k1max", "gcode_macro.cfg"),)
 EXTRAS_GLOB = os.path.join(ROOT, "extras", "*.py")
 TEMPLATE_KEYS = ("gcode", "press_gcode", "release_gcode")
 HEX_VALUE = re.compile(r"^\s*0[xX][0-9a-fA-F]+\s*$")
@@ -129,7 +132,10 @@ def check(paths, extras_glob=EXTRAS_GLOB):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    paths = sorted(argv or glob.glob(DEFAULT_GLOB))
+    paths = sorted(
+        argv
+        or glob.glob(DEFAULT_GLOB) + [p for p in EXTRA_DEFAULTS if os.path.exists(p)]
+    )
     if not paths:
         sys.stderr.write("no config files found\n")
         return 1

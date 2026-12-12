@@ -53,6 +53,30 @@ Two printer files need a hand edit when `print_control.cfg` is deployed (back th
    section comes after `[include cfs_active.cfg]` in `printer.cfg`, so its options win. The rest of
    the factory runout gcode (message, `G0 E30` when hot) stays.
 
+## Clean printer.cfg and gcode_macro.cfg (for review, 2026-12-12)
+
+`config/k1max/` holds alternative versions of the two factory files, made from the printer's
+copies of 2026-12-12 (md5 `4e7e485c873f45aa0da3225177e519ea` and `29c12cb69a138126cbb33e5fbb2b96ad`).
+They are not part of the `config/*.cfg` deploy. Deploying them replaces the two hand edits above.
+
+- `printer.cfg`: `BOX_CHECK_MATERIAL_REFILL` removed from `filament_sensor_2`, and
+  `[firmware_retraction]` added (0.8 mm at 40 mm/s, to verify). Everything else is factory,
+  including `prtouch_v2`. Keep the printer's own `SAVE_CONFIG` block when copying: the one in the repo
+  is a snapshot.
+- `gcode_macro.cfg`: `PAUSE`, `RESUME`, `CANCEL_PRINT` (now in `print_control.cfg`),
+  `END_PRINT_NO_M84` and `END_PRINT_POINT` (box calls; only the factory `CANCEL_PRINT` used them) and
+  `WAIT_PAUSE` (only `box_wrapper` calls it) are removed. `END_PRINT_POINT_WITHOUT_LIFTING` reads
+  `PAUSE.retract` instead of the factory `PAUSE.extrude`.
+- Kept on purpose: macros called by name from `/usr/bin/master-server` (`ACCURATE_G28`, `G29`, `Qmode`,
+  `Qmode_exit`, `PRINT_PREPARED`, `WAIT_TEMP_END`, `QUIT_MATERIAL`, `PRINT_CALIBRATION`,
+  `LOAD_MATERIAL`, `INPUTSHAPER`, `FIRST_FLOOR_RESUME`) [strings] and from
+  `klippy/extras/virtual_sdcard.py` (`FIRST_FLOOR_PAUSE`, `END_PRINT_POINT_WITHOUT_LIFTING`) [code].
+  They use Klipper, `prtouch_v2` (`NOZZLE_CLEAR`, `ACCURATE_HOME_Z`) and Creality's Python extras
+  (`custom_macro`, `fan_feedback`, `CXSAVE_CONFIG` in `configfile.py`, `SET_QMODE_FLAG`). None of
+  these is a closed `.so`.
+- Deploy (not done): back up both files, copy them over, paste the live `SAVE_CONFIG` block back into
+  `printer.cfg`, restart Klipper, check `Printer is ready`.
+
 ## How to revert
 
 ```sh

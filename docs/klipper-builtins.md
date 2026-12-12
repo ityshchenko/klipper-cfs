@@ -16,7 +16,7 @@ and the Python sources and `.so` files in `/usr/share/klipper/klippy/`), with `b
 | `BED_MESH_CALIBRATE` | Klipper `bed_mesh` with the PR-touch probe (`prtouch_v2` blob) | OK (PR-touch stays for now) | — |
 | `QUERY_PROBE`, `PROBE` | PR-touch (`prtouch_v2` blob) | OK (PR-touch stays for now) | — |
 | `QUERY_FILAMENT_SENSOR` | Klipper `filament_switch_sensor` (`filament_sensor`, `filament_sensor_2`) and the driver (`cfs_spool1..4`) | OK. **But** `filament_sensor_2`'s factory `runout_gcode` (in `printer.cfg`) ends with `BOX_CHECK_MATERIAL_REFILL` (gone) | Printer edit, see `docs/printer-override.md`. The CFS change turns runout off while it cuts and rewinds (`_CFS_RUNOUT_SENSORS`), otherwise a change in a print would pause it |
-| `SET_RETRACTION` / `GET_RETRACTION`, `G10` / `G11` | Klipper `firmware_retraction` | **Missing**: no `[firmware_retraction]` | `print_control.cfg` adds it (0.8 mm, 40 mm/s; verify). Only used with the slicer's firmware retraction on |
+| `SET_RETRACTION` / `GET_RETRACTION`, `G10` / `G11` | Klipper `firmware_retraction` | **Missing**: no `[firmware_retraction]` | `config/k1max/printer.cfg` adds it (0.8 mm, 40 mm/s; verify). Only used with the slicer's firmware retraction on |
 | `SET_KINEMATIC_POSITION` | Klipper `force_move` (`[force_move]` in `sensorless.cfg`) | OK, **old version**: only `X= Y= Z=`, and it always marks X, Y and Z homed | — |
 | `SET_HOMED` / `CLEAR_HOMED` | — | **Not commands.** In newer Klipper they are parameters of `SET_KINEMATIC_POSITION`; this version has neither | None. Macros from newer configs that rely on them do not work here |
 | `SET_GCODE_OFFSET` | Helper-Script `save-zoffset.cfg` over Klipper (`rename_existing: _SET_GCODE_OFFSET`, `save_variables`) | OK. Klipper commands only; it stores Z in `Helper-Script/variables.cfg` and reloads it at start | — |
@@ -41,3 +41,10 @@ and the Python sources and `.so` files in `/usr/share/klipper/klippy/`), with `b
   `delayed_gcode` and returns at once, so the print file goes on while the change runs. A failed
   stage now pauses a running print (`_CFS_FAIL`), but the change itself must block the print (or
   pause and resume around it) before `T0`..`T3` are used in a real print.
+
+## Clean factory files
+
+`config/k1max/printer.cfg` and `config/k1max/gcode_macro.cfg` are the two factory files with the
+box calls removed and `[firmware_retraction]` added, for review (not deployed). What changed and what
+was kept, with the callers found in `master-server` and `virtual_sdcard.py`:
+`docs/printer-override.md`, "Clean printer.cfg and gcode_macro.cfg".

@@ -13,7 +13,8 @@ config/                    Klipper configs copied to the printer
   cfs_active.cfg             the include printer.cfg uses instead of box.cfg
   cfs_tools.cfg              T0..T3 (optional include; leave out with Happy Hare)
   start_print.cfg            START_PRINT / END_PRINT slicer hooks (optional include)
-  print_control.cfg          PAUSE / RESUME / CANCEL_PRINT on Klipper pause_resume, [firmware_retraction] (optional include)
+  print_control.cfg          PAUSE / RESUME / CANCEL_PRINT on Klipper pause_resume (optional include)
+  k1max/                     cleaned factory printer.cfg ([firmware_retraction]) and gcode_macro.cfg, no box calls; for review, not deployed with config/*.cfg
   test_extrusion.cfg
 tests/                     pytest; serial is stubbed; frames replayed from dumps/
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor

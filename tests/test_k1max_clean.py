@@ -154,19 +154,28 @@ def test_no_config_changes_motor_current():
     for path in paths:
         code = _code(path)
         assert "SET_TMC_CURRENT" not in code, path
-        # The extruder stays in spreadCycle: no driver field writes to it at all.
-        assert not re.search(r"SET_TMC_FIELD[^\n]*STEPPER=extruder", code), path
+        # The extruder and Z stay in spreadCycle: no driver field writes to them at all.
+        assert not re.search(
+            r"SET_TMC_FIELD[^\n]*STEPPER=(extruder|stepper_z)", code
+        ), path
 
 
 def _status(**extra):
     status = {"output_pin fan%d" % i: {"value": 0.0} for i in range(3)}
     status["configfile"] = {
         "settings": {
+            # printer.cfg [printer]
+            "printer": {
+                "max_velocity": 800.0,
+                "max_accel": 20000.0,
+                "max_z_velocity": 20.0,
+                "max_z_accel": 300.0,
+            },
             "temperature_fan chamber_fan": {
                 "min_temp": 0.0,
                 "max_temp": 70.0,
                 "target_temp": 35.0,
-            }
+            },
         }
     }
     status["toolhead"] = {

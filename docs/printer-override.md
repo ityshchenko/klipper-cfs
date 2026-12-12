@@ -98,9 +98,17 @@ They are not part of the `config/*.cfg` deploy. Deploying them replaces the two 
   puts the X/Y TMC2209 drivers in stealthChop and scales max velocity, acceleration,
   accel_to_decel and square corner velocity by `variable_factor` (0.65). It wraps
   `SET_VELOCITY_LIMIT` and `M204`, so the values the slicer sends during the print are scaled too.
-  `ENABLE=0` puts back spreadCycle and the requested limits. Motor currents are never changed, and
-  the extruder never goes into stealthChop (`_QUIET_MODE_APPLY` skips it; `[tmc2209 extruder]` keeps
-  `stealthchop_threshold: 0`).
+  `ENABLE=0` puts back spreadCycle and the requested limits. Motor currents are never changed.
+- The extruder and Z are not affected [code: `klippy/toolhead.py`, `kinematics/extruder.py`,
+  `kinematics/corexy.py` on the printer]:
+  - drivers: `_QUIET_MODE_APPLY` skips any extruder or `stepper_z` in the stepper list; their
+    `[tmc2209]` sections keep `stealthchop_threshold: 0` (spreadCycle);
+  - extrude-only moves (retracts, CFS load and purge) use `[extruder]` extrude-only limits, fixed at
+    startup, not `SET_VELOCITY_LIMIT`;
+  - a move with Z is limited by the lower of the toolhead limits and `max_z_velocity` 20 /
+    `max_z_accel` 300. The scaled limits never go below those (or below the request, if lower), so
+    Z-only moves run as without quiet mode. In a move with X/Y and Z (z-hop on travel) the Z part
+    follows the slower X/Y move.
 - The CFS cutter check, cut, purge and tool change run at the requested acceleration and speed even
   in quiet mode, so the cut keeps its force and the filament does not jam. `_CFS_FULL_LIMITS`
   holds the scaling off for the macro that took it (a cut inside a change keeps the change's

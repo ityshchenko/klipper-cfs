@@ -83,8 +83,8 @@ others disagree with Klipper, follow Klipper and note the difference in a commen
 - **Never change motor currents** (`SET_TMC_CURRENT`) in a macro. Only the sensorless homing in the
   printer's `sensorless.cfg` may, and only while homing. Quiet mode is stealthChop only
   (`config/k1max/quiet_mode.cfg`) plus scaled limits; CFS motion that pushes the cutter or chute
-  must run inside `_CFS_FULL_LIMITS` so it keeps full accel and speed. The extruder never goes into
-  stealthChop. `tests/test_k1max_clean.py` and `tests/test_quiet_cfs.py` check this.
+  must run inside `_CFS_FULL_LIMITS` so it keeps full accel and speed. The extruder and Z never go into
+  stealthChop, and the scaled limits stay at or above the Z limits. `tests/test_k1max_clean.py` and `tests/test_quiet_cfs.py` check this.
 - **After any test that heated the hotend or the bed:**
   1. Send `TURN_OFF_HEATERS` (or `M104 S0` and `M140 S0`).
   2. Query `/printer/objects/query?extruder=target,temperature&heater_bed=target,temperature`

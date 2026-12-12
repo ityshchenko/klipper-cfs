@@ -1,12 +1,14 @@
 """[logic] Quiet mode (config/k1max/quiet_mode.cfg) and the CFS macros: the cut, cutter check,
 purge and tool change keep the requested acceleration and speed (full force on the cutter lever),
-Y is homed again after the cut when CFS_CUT_PARAMS.quiet_rehome_y is 1, and the extruder never goes
-into stealthChop. No capture: these send no CFS frames."""
+Y is homed again after the cut when CFS_CUT_PARAMS.quiet_rehome_y is 1, the extruder and Z never go
+into stealthChop, and the scaled limits never go below the Z limits. No capture: these send no CFS frames."""
 
 import configparser
 import os
 import sys
 import types
+
+import pytest
 
 serial_stub = types.ModuleType("serial")
 serial_stub.Serial = object
@@ -54,6 +56,17 @@ def _runner(quiet=True, homed="xyz", rehome=0):
                 "square_corner_velocity": 5.0,
             },
             "gcode_move": {"speed_factor": 0.8},
+            # printer.cfg [printer]
+            "configfile": {
+                "settings": {
+                    "printer": {
+                        "max_velocity": 800.0,
+                        "max_accel": 20000.0,
+                        "max_z_velocity": 20.0,
+                        "max_z_accel": 300.0,
+                    }
+                }
+            },
             "cfs_positions": dict(POSITIONS),
             "gcode_button cfs_cut": {"state": "RELEASED"},
             "print_stats": {"state": "printing"},
@@ -195,3 +208,43 @@ def test_extruder_driver_config_is_spreadcycle():
     assert parser.getfloat("tmc2209 extruder", "stealthchop_threshold") == 0
     steppers = [s for s in parser.sections() if s.startswith("tmc2209 ")]
     assert "tmc2209 extruder" in steppers
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        # 400 x 0.65 = 260 would be below max_z_accel 300: Z moves would get slower. Floor at 300.
+        ("SET_VELOCITY_LIMIT ACCEL=400", "SET_VELOCITY_LIMIT_BASE ACCEL=300.0"),
+        # A request below the Z limit is not raised: floor = min(request, Z limit).
+        ("SET_VELOCITY_LIMIT ACCEL=250", "SET_VELOCITY_LIMIT_BASE ACCEL=250.0"),
+        (
+            "SET_VELOCITY_LIMIT ACCEL_TO_DECEL=400",
+            "SET_VELOCITY_LIMIT_BASE ACCEL_TO_DECEL=300.0",
+        ),
+        # 25 x 0.65 = 16.25 would be below max_z_velocity 20.
+        ("SET_VELOCITY_LIMIT VELOCITY=25", "SET_VELOCITY_LIMIT_BASE VELOCITY=20.0"),
+        # Above the Z limits: plain scaling.
+        ("SET_VELOCITY_LIMIT ACCEL=8000", "SET_VELOCITY_LIMIT_BASE ACCEL=5200.0"),
+        ("M204 S400", "SET_VELOCITY_LIMIT_BASE ACCEL=300.0"),
+    ],
+)
+def test_scaled_limits_never_go_below_the_z_limits(line, expected):
+    r = _runner()
+    r.run(line)
+    assert r.other == [expected]
+
+
+def test_z_driver_never_goes_into_stealthchop():
+    r = _runner(quiet=False)
+    r.variables["QUIET_MODE"]["steppers"] = ["stepper_x", "stepper_y", "stepper_z"]
+    r.run("QUIET_MODE ENABLE=1")
+    assert not any("STEPPER=stepper_z" in line for line in r.other)
+    assert any("stepper_z skipped" in m for m in r.messages)
+
+
+def test_z_driver_config_is_spreadcycle():
+    parser = configparser.RawConfigParser(
+        strict=False, inline_comment_prefixes=("#", ";")
+    )
+    parser.read(os.path.join(K1MAX, "printer.cfg"), encoding="utf-8")
+    assert parser.getfloat("tmc2209 stepper_z", "stealthchop_threshold") == 0

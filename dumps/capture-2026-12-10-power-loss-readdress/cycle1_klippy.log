@@ -1,0 +1,2 @@
+[INFO] 2026-12-10 17:33:37,354 [root] [creality_cfs:_do_connect:1144] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 17:33:42,386 [root] [creality_cfs:_readdress:1072] cfs: box was unaddressed (power loss?), assigned address 01 to UID 5C5130031491B0154C303933

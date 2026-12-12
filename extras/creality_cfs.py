@@ -509,11 +509,17 @@ class CfsConnection:
         # broadcast (feed capture 2026-12-10 02:19:53). With auto_address the
         # heartbeat then assigns default_addr again with A0, as the stock host does.
         self.auto_address = config.getboolean("auto_address", default=True)
-        # A1 was answered 535 ms after the request (02:19:53.871 -> 54.406).
+        # A1 was answered 0.2 to 0.97 s after the request (7 power cycles,
+        # dumps/capture-2026-12-10-power-loss-readdress/).
         self.address_timeout = config.getfloat(
-            "address_timeout", default=1.0, above=0.0
+            "address_timeout", default=2.0, above=0.0
         )
         self._box_uid = None
+        # Second data byte of A0-A3 replies (01 <state> + UID). 00 in every
+        # capture except after a CFS-only power loss with the printer running
+        # (2026-12-10 17:36): 01, red LEDs, and no function request answered
+        # until a full power cycle. Meaning inferred, not confirmed.
+        self._box_state = None
         self._readdress_count = 0
         self._last_readdress = None
         self.default_addr = config.getint(
@@ -999,12 +1005,28 @@ class CfsConnection:
             self._bus_busy = False
 
     def _learn_uid(self, data):
-        # A1, A0 and A2 replies carry 01 00 + the 12-byte box UID (captures
-        # 2026-12-08/10). The meaning of 01 00 is unknown.
-        if len(data) == 14:
-            self._box_uid = bytes(data[2:14])
-            return self._box_uid
-        return None
+        # A1, A0, A2 and A3 replies carry 01 <state> + the 12-byte box UID
+        # (captures 2026-12-08/10). The first byte is always 01, meaning unknown.
+        if len(data) != 14:
+            return None
+        self._box_uid = bytes(data[2:14])
+        self._note_box_state(data[1])
+        return self._box_uid
+
+    def _note_box_state(self, state):
+        if state == self._box_state:
+            return
+        previous, self._box_state = self._box_state, state
+        if state:
+            msg = (
+                "box reports state %02X (seen after a CFS-only power loss: red LEDs, "
+                "function requests not answered). Power off the printer and the CFS "
+                "together to clear it." % state
+            )
+            logging.warning("cfs: %s", msg)
+            self.debug_dump.note(msg)
+        elif previous:
+            logging.info("cfs: box state back to 00")
 
     def _try_readdress(self):
         # A failure here must still count as a heartbeat miss, so a broken
@@ -1059,7 +1081,9 @@ class CfsConnection:
                     addr,
                 )
                 return None
-            self._box_uid = uid
+            # UID and state from the A0 reply, or from the A1 reply if A0's is short.
+            if self._learn_uid(parsed["data"]) is None:
+                self._learn_uid(data)
             self._readdress_count += 1
             self._last_readdress = self.reactor.monotonic()
             msg = (
@@ -1255,6 +1279,7 @@ class CfsConnection:
             "debug_dump": self.debug_dump.enabled,
             "debug_dump_file": self.debug_dump.file_path or "",
             "box_uid": _to_hex(self._box_uid) if self._box_uid else "",
+            "box_state": self._box_state,
             "readdress_count": self._readdress_count,
             "last_readdress_age": (
                 round(self.reactor.monotonic() - self._last_readdress, 1)
@@ -1290,6 +1315,7 @@ class CfsConnection:
             ),
             "buffer_state": self._buffer_state,
             "box_uid": _to_hex(self._box_uid) if self._box_uid else "",
+            "box_state": self._box_state,
             "readdress_count": self._readdress_count,
         }
         gcmd.respond_info("cfs: %s" % (status,))

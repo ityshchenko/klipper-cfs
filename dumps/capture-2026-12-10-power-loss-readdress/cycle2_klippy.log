@@ -1,0 +1,29 @@
+[WARNING] 2026-12-10 17:35:58,697 [root] [creality_cfs:_heartbeat:1108] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 17:36:02,705 [root] [creality_cfs:_heartbeat:1108] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 17:36:06,697 [root] [creality_cfs:_heartbeat:1108] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 17:36:06,698 [root] [creality_cfs:_heartbeat:1115] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 17:36:09,401 [root] [creality_cfs:_do_connect:1144] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 17:36:09,402 [root] [creality_cfs:_heartbeat:1087] cfs: reconnected
+[WARNING] 2026-12-10 17:36:14,699 [root] [creality_cfs:_heartbeat:1108] cfs: heartbeat miss 1 of 3
+[WARNING] 2026-12-10 17:36:18,702 [root] [creality_cfs:_heartbeat:1108] cfs: heartbeat miss 2 of 3
+[WARNING] 2026-12-10 17:36:22,702 [root] [creality_cfs:_heartbeat:1108] cfs: heartbeat miss 3 of 3
+[ERROR] 2026-12-10 17:36:22,703 [root] [creality_cfs:_heartbeat:1115] cfs: box stopped answering, reopening port
+[INFO] 2026-12-10 17:36:25,404 [root] [creality_cfs:_do_connect:1144] cfs: connected to /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 @ 230400
+[INFO] 2026-12-10 17:36:25,405 [root] [creality_cfs:_heartbeat:1087] cfs: reconnected
+[WARNING] 2026-12-10 17:36:27,157 [root] [creality_cfs:_rx_loop:800] cfs: dropped 1 bytes that were not a valid frame
+[INFO] 2026-12-10 17:36:30,930 [root] [creality_cfs:_readdress:1072] cfs: box was unaddressed (power loss?), assigned address 01 to UID 5C5130031491B0154C303933
+[WARNING] 2026-12-10 17:36:36,437 [root] [creality_cfs:_maybe_refresh_presence:1226] cfs: presence read failed: cfs response timeout (fn 0x08)
+[WARNING] 2026-12-10 17:37:08,511 [root] [creality_cfs:_maybe_refresh_presence:1226] cfs: presence read failed: cfs response timeout (fn 0x08)
+[WARNING] 2026-12-10 17:37:28,602 [root] [gcode:_respond_error:355] cfs response timeout (fn 0x08)
+[WARNING] 2026-12-10 17:37:31,804 [root] [gcode:_respond_error:355] cfs response timeout (fn 0x08)
+[WARNING] 2026-12-10 17:37:34,938 [root] [gcode:_respond_error:355] cfs response timeout (fn 0x05)
+[INFO] 2026-12-10 17:37:35,328 [root] [gcode:respond_info:332] cfs_online tx=F7010300A2DA rx=F7011100A201015C5130031491B0154C30393369 status=0x00 OK uid=01015C5130031491B0154C303933
+[WARNING] 2026-12-10 17:37:40,581 [root] [creality_cfs:_maybe_refresh_presence:1226] cfs: presence read failed: cfs response timeout (fn 0x08)
+[WARNING] 2026-12-10 17:38:11,639 [root] [gcode:_respond_error:355] cfs response timeout (fn 0x08)
+[INFO] 2026-12-10 17:38:11,793 [root] [gcode:respond_info:332] cfs_tx=F7010300A3DD
+[INFO] 2026-12-10 17:38:11,917 [root] [gcode:respond_info:332] cfs_rx=F7011100A301015C5130031491B0154C303933DC parsed={'raw': b'\xf7\x01\x11\x00\xa3\x01\x01\\Q0\x03\x14\x91\xb0\x15L093\xdc', 'addr': 1, 'length': 17, 'status': 0, 'fn': 163, 'data': b'\x01\x01\\Q0\x03\x14\x91\xb0\x15L093', 'crc': 220}
+[INFO] 2026-12-10 17:38:12,009 [root] [gcode:respond_info:332] cfs_tx=F70103FF0A5C
+[WARNING] 2026-12-10 17:38:15,012 [root] [gcode:_respond_error:355] cfs response timeout
+[INFO] 2026-12-10 17:38:15,159 [root] [gcode:respond_info:332] cfs_tx=F70103FF1406
+[WARNING] 2026-12-10 17:38:18,162 [root] [gcode:_respond_error:355] cfs response timeout
+[WARNING] 2026-12-10 17:38:24,695 [root] [creality_cfs:_maybe_refresh_presence:1226] cfs: presence read failed: cfs response timeout (fn 0x08)

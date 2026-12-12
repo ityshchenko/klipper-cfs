@@ -101,3 +101,13 @@ READDRESS = [
         "f7011100a001005c5130031491b0154c30393390",
     ),
 ]
+# Power cycle 2, 2026-12-10 17:36:29: CFS-only power loss. The box answers A1
+# and A0 with state byte 01 (red LEDs) and then answers no function request.
+READDRESS_STATE_01 = [
+    ("f7fe0500a1fefef8", "f7fe1100a101015c5130031491b0154c303933b1"),
+    (
+        "f7fe1000a0015c5130031491b0154c303933c1",
+        "f7011100a001015c5130031491b0154c30393304",
+    ),
+]
+A2_OK_STATE_01 = [("f7010300a2da", "f7011100a201015c5130031491b0154c30393369")]

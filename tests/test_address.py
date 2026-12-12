@@ -15,8 +15,10 @@ from tests.capture_replay import (  # noqa: E402
     A1_UNANSWERED,
     A2_MISS,
     A2_OK,
+    A2_OK_STATE_01,
     BOX_UID,
     READDRESS,
+    READDRESS_STATE_01,
     CaptureSerial,
     hexb,
 )
@@ -122,6 +124,11 @@ def test_no_broadcast_during_a_feed(conn):
     assert conn._serial.writes == []
 
 
+def test_address_timeout_default_covers_the_slowest_a1_reply():
+    # [log] A1 answered after 0.2 to 0.97 s over 7 power cycles (2026-12-10..12).
+    assert make_conn().address_timeout == 2.0
+
+
 def test_readdress_waits_address_timeout_for_each_reply():
     c = make_conn(address_timeout=2.5)
     waits = []
@@ -180,3 +187,38 @@ def test_readdress_is_noted_in_the_debug_dump(conn):
         "box was unaddressed (power loss?), assigned address 01 to UID %s"
         % BOX_UID.upper()
     ]
+
+
+# --- box state byte (01 <state> + UID) ----------------------------------------
+
+
+def test_state_00_after_a_full_power_cycle(conn):
+    # [dump] cycles 1 and 4-6: 01 00 + UID.
+    conn._serial = CaptureSerial(conn, A2_MISS + READDRESS)
+    conn._heartbeat(0.0)
+    assert conn.get_status()["box_state"] == 0
+
+
+def test_state_01_after_cfs_only_power_loss_is_reported_once(conn, caplog):
+    # [dump] cycle 2, 2026-12-10 17:36:29: A1 and A0 replies carry 01 01. In
+    # that state no function request was answered (0 of 335 presence reads)
+    # until a full power cycle.
+    conn._serial = CaptureSerial(conn, A2_MISS + READDRESS_STATE_01 + A2_OK_STATE_01)
+    conn._presence_next = float("inf")
+    conn._heartbeat(0.0)
+    conn._heartbeat(4.0)
+    assert conn._serial.done()
+    assert conn.get_status()["box_state"] == 1
+    assert conn.get_status()["readdress_count"] == 1
+    assert caplog.text.count("box reports state 01") == 1
+    assert "Power off the printer and the CFS together" in caplog.text
+
+
+def test_state_back_to_00_is_logged(conn, caplog):
+    caplog.set_level("INFO")
+    conn._serial = CaptureSerial(conn, A2_OK_STATE_01 + A2_OK)
+    conn._presence_next = float("inf")
+    conn._heartbeat(0.0)
+    conn._heartbeat(4.0)
+    assert conn.get_status()["box_state"] == 0
+    assert "box state back to 00" in caplog.text

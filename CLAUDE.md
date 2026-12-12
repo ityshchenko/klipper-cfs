@@ -148,6 +148,7 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 - `08` needs a bank byte: `08 00` material presence, `08 01` connections. With no data it replies PARAMS_ERR.
 - `0x04` is box mode (`00 01` IDLE, `<mask> 00` PRINT), `0x05` is buffer state, `0x0F` is tighten, `0x0D` is pre-loading. The old readings (`0x03`, `0x0F` buffer, `0x40`) were wrong. See `docs/comparison-k1c-cfs-klipper.md`.
 - `A0`-`A3` requests use status `00`, not `FF`.
-- Addressing: A1 to `FE` with data `fe fe` is answered only by an unaddressed box, from `FE`, with `01 00` + 12-byte UID. A0 to `FE` with `<addr>` + UID assigns the address; the reply comes from `<addr>`, up to 3 copies. A2 replies carry the same `01 00` + UID.
+- Addressing: A1 to `FE` with data `fe fe` is answered only by an unaddressed box, from `FE`, with `01 <state>` + 12-byte UID. A0 to `FE` with `<addr>` + UID assigns the address; the reply comes from `<addr>`, up to 3 copies. A2 and A3 replies carry the same `01 <state>` + UID.
+- Box state byte (`box_state`): `00` normally. It is `01` after a CFS-only power loss with the printer running. Then the LEDs blink red and the box answers only A0-A3, no function request, until the printer and the CFS are power-cycled together. A printer reboot alone, `04 00 01` and repeating A0/A3 do not clear it. Evidence: `dumps/capture-2026-12-10-power-loss-readdress/`.
 - Klipper's `getint` rejects hex literals in `.cfg` files. Write option values in decimal.
 - Typing `G28 XY` (no space) homes all axes, including Z, because Klipper reads `XY` as one parameter. Use `HOME_XY` (`G28 X Y`).

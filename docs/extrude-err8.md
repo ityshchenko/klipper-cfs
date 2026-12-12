@@ -88,6 +88,12 @@ at 0, so compare times or deltas, not absolute values.
 Tests: `tests/test_err8.py` (driver; the 03:19 frames and the stock Cube retry frames) and
 `tests/test_macros_replay.py` (`FEED_TO_SENSOR`, `feed_wait`).
 
+## Hardware runs
+
+- 2026-12-12 21:02-21:06, driver `d98b3af`: six loads of spools 2 and 3, all ended by the sensor
+  at 15.1-15.7 s, no 0x0C, so the recovery did not run
+  (`dumps/capture-2026-12-12-load-cycles-spools-2-3/`).
+
 ## Still open
 
 - [inf] The retry follows stock without knowing why the stock rewind op 01 ends after 0.8 s here

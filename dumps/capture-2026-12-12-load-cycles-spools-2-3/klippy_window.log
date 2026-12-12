@@ -1,0 +1,54 @@
+[INFO] 2026-12-12 21:02:14,576 [root] [gcode:respond_info:332] cfs mark: cycle 1 spool 2 load
+[INFO] 2026-12-12 21:02:14,696 [root] [gcode:respond_info:332] Active spool: 2
+[INFO] 2026-12-12 21:02:29,987 [root] [gcode:respond_info:332] cfs: feed slot 2 ended by sensor, counter moved 1400.38 (unit not validated)
+[INFO] 2026-12-12 21:02:29,998 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 2 reached filament_sensor_2. Box counter moved 1400.38 (unit not validated).
+[INFO] 2026-12-12 21:02:31,384 [root] [gcode:respond_info:332] cfs mark: cycle 1 spool 2 rewind
+[INFO] 2026-12-12 21:02:31,523 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-12 21:02:32,533 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 0 ok
+[INFO] 2026-12-12 21:02:51,312 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 1 ok
+[INFO] 2026-12-12 21:02:51,570 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-12 21:03:00,723 [root] [gcode:respond_info:332] cfs mark: cycle 2 spool 3 load
+[INFO] 2026-12-12 21:03:00,797 [root] [gcode:respond_info:332] Active spool: 3
+[INFO] 2026-12-12 21:03:16,251 [root] [gcode:respond_info:332] cfs: feed slot 3 ended by sensor, counter moved 1379.97 (unit not validated)
+[INFO] 2026-12-12 21:03:16,263 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 3 reached filament_sensor_2. Box counter moved 1379.97 (unit not validated).
+[INFO] 2026-12-12 21:03:17,820 [root] [gcode:respond_info:332] cfs mark: cycle 2 spool 3 rewind
+[INFO] 2026-12-12 21:03:18,129 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-12 21:03:19,132 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 0 ok
+[INFO] 2026-12-12 21:03:44,436 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 1 ok
+[INFO] 2026-12-12 21:03:44,685 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-12 21:03:45,162 [root] [gcode:respond_info:332] cfs mark: cycle 3 spool 2 load
+[INFO] 2026-12-12 21:03:45,250 [root] [gcode:respond_info:332] Active spool: 2
+[INFO] 2026-12-12 21:04:01,008 [root] [gcode:respond_info:332] cfs: feed slot 2 ended by sensor, counter moved 1395.49 (unit not validated)
+[INFO] 2026-12-12 21:04:01,024 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 2 reached filament_sensor_2. Box counter moved 1395.49 (unit not validated).
+[INFO] 2026-12-12 21:04:02,398 [root] [gcode:respond_info:332] cfs mark: cycle 3 spool 2 rewind
+[INFO] 2026-12-12 21:04:02,739 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-12 21:04:03,742 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 0 ok
+[INFO] 2026-12-12 21:04:22,022 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 1 ok
+[INFO] 2026-12-12 21:04:22,275 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-12 21:04:22,702 [root] [gcode:respond_info:332] cfs mark: cycle 4 spool 3 load
+[INFO] 2026-12-12 21:04:22,795 [root] [gcode:respond_info:332] Active spool: 3
+[INFO] 2026-12-12 21:04:38,359 [root] [gcode:respond_info:332] cfs: feed slot 3 ended by sensor, counter moved 1380.74 (unit not validated)
+[INFO] 2026-12-12 21:04:38,375 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 3 reached filament_sensor_2. Box counter moved 1380.74 (unit not validated).
+[INFO] 2026-12-12 21:04:39,789 [root] [gcode:respond_info:332] cfs mark: cycle 4 spool 3 rewind
+[INFO] 2026-12-12 21:04:40,075 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-12 21:04:41,079 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 0 ok
+[INFO] 2026-12-12 21:05:06,124 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 1 ok
+[INFO] 2026-12-12 21:05:06,376 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-12 21:05:06,870 [root] [gcode:respond_info:332] cfs mark: cycle 5 spool 2 load
+[INFO] 2026-12-12 21:05:06,971 [root] [gcode:respond_info:332] Active spool: 2
+[INFO] 2026-12-12 21:05:22,102 [root] [gcode:respond_info:332] cfs: feed slot 2 ended by sensor, counter moved 1395.36 (unit not validated)
+[INFO] 2026-12-12 21:05:22,112 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 2 reached filament_sensor_2. Box counter moved 1395.36 (unit not validated).
+[INFO] 2026-12-12 21:05:23,907 [root] [gcode:respond_info:332] cfs mark: cycle 5 spool 2 rewind
+[INFO] 2026-12-12 21:05:24,178 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-12 21:05:25,182 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 0 ok
+[INFO] 2026-12-12 21:05:43,218 [root] [gcode:respond_info:332] cfs: rewind slot 2 op 1 ok
+[INFO] 2026-12-12 21:05:43,474 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}
+[INFO] 2026-12-12 21:05:43,694 [root] [gcode:respond_info:332] cfs mark: cycle 6 spool 3 load
+[INFO] 2026-12-12 21:05:43,791 [root] [gcode:respond_info:332] Active spool: 3
+[INFO] 2026-12-12 21:05:59,297 [root] [gcode:respond_info:332] cfs: feed slot 3 ended by sensor, counter moved 1381.09 (unit not validated)
+[INFO] 2026-12-12 21:05:59,312 [root] [gcode:respond_info:332] FEED_TO_SENSOR: spool 3 reached filament_sensor_2. Box counter moved 1381.09 (unit not validated).
+[INFO] 2026-12-12 21:06:00,759 [root] [gcode:respond_info:332] cfs mark: cycle 6 spool 3 rewind
+[INFO] 2026-12-12 21:06:01,017 [root] [gcode:respond_info:332] cfs_box_mode mode=IDLE mask=0 tx=F70105FF04000190 rx=F701030004A1
+[INFO] 2026-12-12 21:06:02,021 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 0 ok
+[INFO] 2026-12-12 21:06:27,322 [root] [gcode:respond_info:332] cfs: rewind slot 3 op 1 ok
+[INFO] 2026-12-12 21:06:27,579 [root] [gcode:respond_info:332] cfs_filament={'raw': 'F70104000800F0', 'status_code': 0, 'data_hex': '00', 'material_bitmask': 0, 'loaded_spools': 'none'}

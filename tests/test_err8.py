@@ -17,6 +17,7 @@ sys.modules.setdefault("serial", serial_stub)
 from extras.creality_cfs import CfsConnection  # noqa: E402
 from tests.capture_replay import (  # noqa: E402
     ERR8_SLOT2_LOAD,
+    ERR8_SLOT2_LOAD_1212,
     ERR8_SLOT2_RETRY,
     ERR8_SLOT2_RETRY_0C,
     CaptureSerial,
@@ -161,3 +162,27 @@ def test_err8_without_sensor_is_not_retried(conn):
     with pytest.raises(RuntimeError, match="EXTRUDE_ERR8"):
         conn.cmd_CFS_FEED(DummyCmd({"SPOOL": 2, "LENGTH": 2500.0}))
     assert conn._serial.done()
+
+
+def test_retry_gets_the_full_cap_after_the_rewind(conn):
+    # [dump] 2026-12-12 21:25-21:26 up to the retry's fifth poll (1400 units).
+    # The first version gave the retry only the CAP left over (2500 - 1400) and
+    # stopped it there with 04 + 06, where a normal load meets the sensor.
+    # [logic] Here the sensor trips after that poll: the retry ends with 06 alone.
+    sensor = LateSensor(after=1)
+    polls = {"n": 0}
+    conn.printer.objects["filament_switch_sensor filament_sensor_2"] = sensor
+
+    def on_write(frame):
+        if frame == bytes.fromhex("f70106ff100205003f"):
+            polls["n"] += 1
+            if polls["n"] == 11:  # fifth poll of the retry
+                sensor.armed = True
+
+    conn._serial = CaptureSerial(conn, ERR8_SLOT2_LOAD_1212 + [STOP_06], on_write)
+    conn.cmd_CFS_FEED(DummyCmd(FEED))
+    assert conn._serial.done()
+    status = conn.get_status()
+    assert status["last_feed_reason"] == "sensor"
+    assert status["last_feed_attempts"] == 2
+    assert conn.error_state is None

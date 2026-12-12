@@ -1610,7 +1610,9 @@ class CfsConnection:
                     poll,
                     stop,
                     pause,
-                    length - total,
+                    # Full LENGTH each attempt: the retry rewinds first, so it
+                    # starts over (op 01 ran 18 s on 2026-12-12 21:26:04).
+                    length,
                     self.feed_poll_interval,
                     self.feed_stall_polls,
                     self.feed_stall_epsilon,
@@ -1644,7 +1646,7 @@ class CfsConnection:
                 if self._abort_feed:
                     reason, detail = "aborted", "klippy shutdown"
                     break
-                if attempts > self.feed_retries or total >= length:
+                if attempts > self.feed_retries:
                     detail = "%s; %s not triggered after %d attempt(s)" % (
                         detail,
                         sensor_name,

@@ -74,8 +74,10 @@ at 0, so compare times or deltas, not absolute values.
    the sensor every 0.05 s for `feed_late_sensor_time` (default 8.0 s). If it trips, the feed
    ends with reason `sensor_late`: a success, with a warning in the console and `klippy.log`.
 2. Otherwise it feeds again, at most `feed_retries` times (default 1, at most 5): IDLE
-   `04 00 01`, rewind `11 <mask> 01` (waits up to `rewind_timeout`), a new start. Each retry gets
-   the LENGTH (CAP) left over from the earlier attempts. When the retries run out the feed fails
+   `04 00 01`, rewind `11 <mask> 01` (waits up to `rewind_timeout`), a new start. Each attempt gets
+   the full LENGTH (CAP): the rewind starts the filament over (op 01 ran 18 s on 2026-12-12).
+   The first version gave the retry only the CAP left over, which stopped it at 1400 units, where
+   a normal load reaches the sensor (2026-12-12 21:26:36). When the retries run out the feed fails
    with reason `status` and the error latches, as before.
 3. After a good load the macros send PRINT `04 <mask> 00`, as after a normal load and as stock
    did after its recovery. No IDLE is sent on success; the stock spool 1 recovery did not send

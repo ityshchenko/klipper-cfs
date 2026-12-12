@@ -9,8 +9,12 @@ deploy. The differences and the deploy steps are in `docs/printer-override.md`,
 "Clean printer.cfg and gcode_macro.cfg".
 
 - `printer.cfg`: no `BOX_CHECK_MATERIAL_REFILL` in `filament_sensor_2`; adds `[firmware_retraction]`.
-- `gcode_macro.cfg`: only `PRINTER_PARAM`, `M106`, `M107`, `M141`, `M205`, `M900` and
-  `END_PRINT_POINT_WITHOUT_LIFTING`. `PAUSE` / `RESUME` / `CANCEL_PRINT` are in `../print_control.cfg`.
+- `gcode_macro.cfg`: only `PRINTER_PARAM`, `M106`, `M107`, `M141` / `M191` (exhaust fan target) and
+  `END_PRINT_POINT_WITHOUT_LIFTING`.
+- `marlin_compat.cfg` (optional): `M205` (jerk → square corner velocity) and `M900` (linear advance →
+  pressure advance) for a Marlin-flavor slicer profile. Not needed with Orca's Klipper flavor.
+- `quiet_mode.cfg`: `QUIET_MODE ENABLE=1|0`, X/Y TMC2209 in stealthChop. No current or speed change.
+- Slicer settings: `docs/orca-slicer.md`. `PAUSE` / `RESUME` / `CANCEL_PRINT` are in `../print_control.cfg`.
 - Keep `printer_params.cfg` included: `SET_VELOCITY_LIMIT` needs its `[custom_macro]`.
 
 `tests/test_k1max_clean.py` checks both; `tools/check_klipper_cfg.py` checks `gcode_macro.cfg`.

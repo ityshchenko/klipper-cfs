@@ -25,7 +25,7 @@ and the Python sources and `.so` files in `/usr/share/klipper/klippy/`), with `b
 | `TURN_OFF_HEATERS`, `TEMPERATURE_WAIT` | Klipper `heaters.py` | OK | — |
 | `SET_IDLE_TIMEOUT` | Klipper `idle_timeout` | OK (factory `timeout: 99999999`) | — |
 | `SET_PRINT_STATS_INFO` | Klipper `print_stats.py` | OK | — |
-| `SET_TEMPERATURE_FAN_TARGET` | Klipper `temperature_fan` (`chamber_fan`) | OK | — |
+| `SET_TEMPERATURE_FAN_TARGET` | Klipper `temperature_fan` (`chamber_fan`) | OK | `M141` / `M191` in the clean `gcode_macro.cfg` set it (exhaust target); `docs/orca-slicer.md` |
 
 ## Not changed
 

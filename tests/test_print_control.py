@@ -163,7 +163,6 @@ def test_end_print_uses_klipper_commands_only(conn):
     for line in (
         "TURN_OFF_HEATERS",
         "SET_PIN PIN=fan0 VALUE=0",
-        "SET_PIN PIN=fan1 VALUE=0",
         "SET_PIN PIN=fan2 VALUE=0",
         "M220 S100",
         "SET_VELOCITY_LIMIT ACCEL=20000.0",

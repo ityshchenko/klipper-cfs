@@ -80,6 +80,9 @@ others disagree with Klipper, follow Klipper and note the difference in a commen
 - Never move an unhomed axis. No Z moves unless `"z" in printer.toolhead.homed_axes`.
 - Slot 1 on the test box is out of service. Never address it.
 - `M112` is the emergency stop.
+- **Never change motor currents** (`SET_TMC_CURRENT`) in a macro. Only the sensorless homing in the
+  printer's `sensorless.cfg` may, and only while homing. Quiet mode is stealthChop only
+  (`config/k1max/quiet_mode.cfg`). `tests/test_k1max_clean.py` checks the config files.
 - **After any test that heated the hotend or the bed:**
   1. Send `TURN_OFF_HEATERS` (or `M104 S0` and `M140 S0`).
   2. Query `/printer/objects/query?extruder=target,temperature&heater_bed=target,temperature`

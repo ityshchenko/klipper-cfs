@@ -70,15 +70,20 @@ They are not part of the `config/*.cfg` deploy. Deploying them replaces the two 
   `klippy/extras/virtual_sdcard.py` call:
   - `PRINTER_PARAM` (variables; `sensorless.cfg` homing and `M106` read them);
   - `M106` / `M107` (the K1 has no `[fan]`; its fans are `output_pin fan0..fan2`). `M106` is the factory
-    mapping above each fan's minimum, without the quiet-mode branches;
-  - `M141`, `M205`, `M900` (slicer G-code);
+    mapping above each fan's minimum, without the quiet-mode branches. Fan numbers outside P0..P2
+    (Orca's exhaust fan is `M106 P3`) are ignored; the factory macro sent them to the part fan;
+  - `M141` / `M191` (Orca writes them in every flavor): the chamber temperature becomes the target
+    of the exhaust, `[temperature_fan chamber_fan]`, through `SET_TEMPERATURE_FAN_TARGET`. `S0` goes
+    back to the configured `target_temp`. The factory `M141` also switched `fan1` with `SET_PIN`,
+    which is the same pin (PC0) as the exhaust controller; that is gone;
   - `END_PRINT_POINT_WITHOUT_LIFTING`: `virtual_sdcard.py` runs it at `END_PRINT` when Creality
     time-lapse is on [code]; it reads `PAUSE.retract` instead of the factory `PAUSE.extrude`.
 - Removed from `gcode_macro.cfg`:
   - box calls: `PAUSE`, `RESUME`, `CANCEL_PRINT` (now `print_control.cfg`), `END_PRINT_NO_M84`,
     `END_PRINT_POINT`, `WAIT_PAUSE` (only `box_wrapper` calls it);
   - screen-only, called by name from `master-server` [strings] or behind a parameter only the screen
-    sends: `Qmode`, `Qmode_exit` and the `M204` override (quiet mode; Klipper's own `M204` is used),
+    sends: `Qmode`, `Qmode_exit` and the `M204` override (the factory quiet mode: stealthChop plus
+    lower motor currents, speeds, accelerations and fans; Klipper's own `M204` is used),
     `LOAD_MATERIAL`, `QUIT_MATERIAL` and their fan/current helpers, `FIRST_FLOOR_PAUSE`,
     `FIRST_FLOOR_RESUME`, `FIRST_FLOOR_PAUSE_POSITION` (`SDCARD_PRINT_FILE FIRST_FLOOR_PRINT=`, which
     Moonraker never sends [code]), `PRINT_PREPARED`, `PRINT_PREPARE_CLEAR`, `PRINT_CALIBRATION`,
@@ -86,6 +91,16 @@ They are not part of the `config/*.cfg` deploy. Deploying them replaces the two 
     `AUTOTUNE_SHAPERS`, `WAIT_TEMP_START`, `WAIT_TEMP_END`, `[delayed_gcode wait_temp]`. From Mainsail
     use `BED_MESH_CALIBRATE`, `SHAPER_CALIBRATE`, `PID_CALIBRATE HEATER=heater_bed TARGET=100` and
     `SAVE_CONFIG`.
+- Moved: `M205` and `M900` to `config/k1max/marlin_compat.cfg`, an optional include (commented out
+  in the clean `printer.cfg`) for a Marlin-flavor slicer profile. With Orca's Klipper flavor they are
+  not used (`docs/orca-slicer.md`).
+- New: `config/k1max/quiet_mode.cfg`, included by the clean `printer.cfg`. `QUIET_MODE ENABLE=1|0`
+  switches the X/Y TMC2209 drivers between stealthChop and spreadCycle and changes nothing else:
+  no motor current, speed or acceleration change. Sensorless homing (`sensorless.cfg`) stays the
+  only place a current may change, and only while homing. Homing returns the drivers to spreadCycle
+  (this fork's `tmc.py` writes back the config value at the end of each homing move) [code], so
+  `START_PRINT` applies quiet mode again after homing. `tests/test_k1max_clean.py` checks that no
+  config file uses `SET_TMC_CURRENT`.
 - `printer_params.cfg` stays included: this fork's `SET_VELOCITY_LIMIT` (`klippy/toolhead.py`) looks
   up the `[custom_macro]` object and fails without it [code]. With no `Qmode` macro and no
   `SET_QMODE_FLAG`, its quiet-mode cap never applies.

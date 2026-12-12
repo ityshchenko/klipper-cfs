@@ -14,7 +14,7 @@ config/                    Klipper configs copied to the printer
   cfs_tools.cfg              T0..T3 (optional include; leave out with Happy Hare)
   start_print.cfg            START_PRINT / END_PRINT slicer hooks (optional include)
   print_control.cfg          PAUSE / RESUME / CANCEL_PRINT on Klipper pause_resume (optional include)
-  k1max/                     cleaned factory printer.cfg ([firmware_retraction]) and gcode_macro.cfg, no box calls, no screen-only macros; for review, not deployed with config/*.cfg
+  k1max/                     for review, not deployed with config/*.cfg: cleaned factory printer.cfg ([firmware_retraction]) and gcode_macro.cfg (no box calls, no screen-only macros; M141/M191 -> exhaust fan), marlin_compat.cfg (optional M205/M900), quiet_mode.cfg (stealthChop only; never change motor currents)
   test_extrusion.cfg
 tests/                     pytest; serial is stubbed; frames replayed from dumps/
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor
@@ -28,7 +28,7 @@ tools/
   check_target.py            target-board check (CI); target/k1max-klippy-env.txt = printer packages
   coverage_markdown.py       combined coverage as Markdown for the CI summary and PR comment
 dumps/<date>-<topic>/      captures, decoded frames, klippy windows, README with labelled findings
-docs/                      reverse engineering, test procedures, printer override and revert, ERR8 review, Mainsail humidity alias
+docs/                      OrcaSlicer settings (orca-slicer.md), reverse engineering, test procedures, printer override and revert, ERR8 review, Mainsail humidity alias
 .claude/skills/            klipper-compat, cfs-hardware-debug
 .github/                   CI and test-report workflows, Dependabot, issue forms (search first; steps + klippy.log required)
 tox.ini                    environments: lint (ruff check), py38, py311..py315, target (printer pins), coverage

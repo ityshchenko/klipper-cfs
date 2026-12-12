@@ -98,7 +98,14 @@ controller.
 
 - Machine start G-code: `START_PRINT EXTRUDER_TEMP=[nozzle_temperature_initial_layer] BED_TEMP=[bed_temperature_initial_layer_single]`,
   then `T[initial_no_support_extruder]`, as in the current profile.
-- Machine end G-code: `END_PRINT`. The current profile also has `SET_SKEW CLEAR=1` (see
+- Prime: `START_PRINT` draws the purge line by default (`variable_prime: "line"`). `PRIME=chute`
+  (or `variable_prime: "chute"`) purges `prime_chute_length` (30 mm) into the CFS chute with the
+  chute bumps instead, so nothing is drawn on the bed. It needs PRECHUTE and CHUTE taught and
+  `EXTRUDER_TEMP` at the purge minimum, both checked before anything moves, and it is skipped when
+  the extruder sensor sees no filament (the first `T` loads and purges). `PRIME=none` does nothing.
+  Append `PRIME=chute` to the `START_PRINT` line to choose it per printer profile.
+- Machine end G-code: `END_PRINT`. It retracts `END_PRINT.retract` (1 mm) while the nozzle is
+  still hot, then lifts, parks and turns the heaters and fans off. The current profile also has `SET_SKEW CLEAR=1` (see
   `docs/start-print-review.md`).
 - Quiet prints: `QUIET_MODE ENABLE=1` before the print, or `variable_enabled: 1` in
   `config/k1max/quiet_mode.cfg`. The X/Y drivers go to stealthChop, and velocity, acceleration,

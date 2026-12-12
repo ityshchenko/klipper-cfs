@@ -170,7 +170,7 @@ the sensor section changes or disables it. See `docs/mainsail-humidity.md`.
 | `CFS_FLUSH LEN= / VOLUME=`, `CFS_TIP_FORM` | Purge into the chute, tip forming (off by default) |
 | `CFS_CLEAR_ERROR`, `CFS_AUTO_REFILL_ON/OFF` | Clear errors (host and box), pre-loading on all slots |
 | `CFS_FILAMENT_STEP_CHECK`, `CFS_FILAMENT_FEED/EXTRUDE/RETRACT/REWIND` | Manual steps for testing |
-| `START_PRINT`, `END_PRINT` (`config/start_print.cfg`) | Print start/end without box calls |
+| `START_PRINT`, `END_PRINT` (`config/start_print.cfg`) | Print start/end without box calls. `START_PRINT PRIME=line\|chute\|none`: purge line, purge into the CFS chute, or nothing. `END_PRINT` retracts 1 mm while the nozzle is hot |
 | `PAUSE`, `RESUME`, `CANCEL_PRINT` (`config/print_control.cfg`) | Klipper `pause_resume` wrappers without the factory box calls (the factory ones fail without `box.cfg`): park, reheat, unretract; cancel stops a CFS change. `[firmware_retraction]` is in the clean `config/k1max/printer.cfg`. Audit of the Klipper commands on the K1: `docs/klipper-builtins.md` |
 | `CFS_SET_ACTIVE_SPOOL SPOOL=n`, `CFS_FEED_ACTIVE_SPOOL` | Set the active slot (no bus traffic), feed it by a length |
 

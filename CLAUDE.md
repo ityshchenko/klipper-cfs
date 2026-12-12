@@ -133,7 +133,7 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
    - `CFS_SAFE_MOVE` backs off to `precut_y - 30` only when X travels. PRECUT/CUT and PRECHUTE/CHUTE share X.
    - Loading uses `CFS_FEED_TO_SENSOR` (one `CFS_FEED ... SENSOR=filament_sensor_2`, `CAP=2500` as a safety limit; the tubes are about 2 m). **The box feed counter is not validated** (unit unknown), so do not load with `CFS_FEED LENGTH=`.
    - In a macro, `action_raise_error` aborts the whole template before any line runs (Klipper renders it first). So use `_CFS_FAIL MSG=...` as the last line when earlier lines must run.
-   - `config/start_print.cfg` is a Klipper-docs style `START_PRINT`. `END_PRINT` in `cfs_macros.cfg` has no box calls.
+   - `config/start_print.cfg` is a Klipper-docs style `START_PRINT`: `PRIME=line|chute|none` (`variable_prime`; `chute` runs `CFS_PURGE LOAD=0`, checks the chute and temperature before anything moves, skips without filament at the sensor). `END_PRINT` (same file) retracts `variable_retract` 1 mm while hot, then `_CFS_PRINT_END`; no box calls. Tests: `tests/test_start_print.py`.
 
 3. **Printer integration** (prints start from Moonraker / Mainsail only; the Creality screen, `master-server`, is not used to print) (`config/creality_cfs.cfg`, `config/cfs_active.cfg`, `docs/printer-override.md`). The factory macros in `gcode_macro.cfg` still reference `BOX_*` commands that no longer exist, so only the macros above are safe to call. `docs/printer-override.md` has the full list of printer changes and revert steps.
 

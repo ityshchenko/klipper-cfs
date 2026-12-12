@@ -465,18 +465,33 @@ class _DumpSerial:
 class CfsSpoolSensor:
     """Filament-sensor style status for one spool, from the driver's presence cache.
 
-    Registered as the object 'filament_switch_sensor spoolN' so UIs that list
-    filament sensors can show it. It has no switch pin. Unknown reads as not detected.
+    Registered as the object 'filament_switch_sensor cfs_spoolN' so UIs that list
+    filament sensors (Mainsail, Fluidd) can show it, with QUERY_FILAMENT_SENSOR and
+    SET_FILAMENT_SENSOR SENSOR=cfs_spoolN like a Klipper sensor, so their toggles work.
+    It has no switch pin and triggers no runout action: ENABLE only changes the
+    reported 'enabled'. Unknown presence reads as not detected.
     """
 
     def __init__(self, conn, slot):
         self.conn = conn
         self.slot = slot
+        self.name = "cfs_spool%d" % slot
+        self.enabled = True
 
     def get_status(self, eventtime=None):
         mask = self.conn._presence_mask
         detected = bool(mask is not None and mask & (1 << (self.slot - 1)))
-        return {"filament_detected": detected, "enabled": True}
+        return {"filament_detected": detected, "enabled": self.enabled}
+
+    def cmd_QUERY_FILAMENT_SENSOR(self, gcmd):
+        if self.get_status()["filament_detected"]:
+            msg = "Filament Sensor %s: filament detected" % (self.name,)
+        else:
+            msg = "Filament Sensor %s: filament not detected" % (self.name,)
+        gcmd.respond_info(msg)
+
+    def cmd_SET_FILAMENT_SENSOR(self, gcmd):
+        self.enabled = bool(gcmd.get_int("ENABLE", 1, minval=0, maxval=1))
 
 
 class CfsConnection:
@@ -639,9 +654,24 @@ class CfsConnection:
         # True while a request waits for its reply. The heartbeat skips a
         # probe then, so it cannot take the reply away from a command.
         self._bus_busy = False
+        # cfs_ prefix: a printer's own [filament_switch_sensor spool1] would clash.
         for slot in range(1, 5):
-            self.printer.add_object(
-                "filament_switch_sensor spool%d" % slot, CfsSpoolSensor(self, slot)
+            sensor = CfsSpoolSensor(self, slot)
+            self.printer.add_object("filament_switch_sensor " + sensor.name, sensor)
+            # Same mux key as Klipper's filament_switch_sensor, so both coexist.
+            self.gcode.register_mux_command(
+                "QUERY_FILAMENT_SENSOR",
+                "SENSOR",
+                sensor.name,
+                sensor.cmd_QUERY_FILAMENT_SENSOR,
+                desc="Query the CFS slot presence (box presence cache)",
+            )
+            self.gcode.register_mux_command(
+                "SET_FILAMENT_SENSOR",
+                "SENSOR",
+                sensor.name,
+                sensor.cmd_SET_FILAMENT_SENSOR,
+                desc="Set the reported 'enabled' of a CFS slot sensor (no runout action)",
             )
 
         # RS485 traffic log (CfsDumpWriter). The port is always wrapped, so
@@ -1484,7 +1514,7 @@ class CfsConnection:
     def cmd_CFS_FEED(self, gcmd):
         spool = gcmd.get_int("SPOOL", minval=1, maxval=4)
         # Reset first, so a refused feed never leaves the previous result
-        # in get_status (FEED_TO_SENSOR reads it).
+        # in get_status (CFS_FEED_TO_SENSOR reads it).
         self._last_feed = {"spool": spool, "reason": "refused", "length": None}
         self._require_connected(gcmd)
         if self.error_state is not None:

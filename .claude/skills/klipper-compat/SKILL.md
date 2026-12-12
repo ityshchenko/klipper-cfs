@@ -29,11 +29,19 @@ others disagree with Klipper, follow Klipper and note the difference in a commen
 
 ## Known compatibility traps
 
-- **`SET_ACTIVE_SPOOL`:** ours takes `SPOOL=1..4` (a CFS slot). Moonraker/Spoolman uses
-  `SET_ACTIVE_SPOOL ID=<spoolman id>` and `CLEAR_ACTIVE_SPOOL`. Ours is flagged for a rename (for
-  example `CFS_SET_ACTIVE_SLOT`). Do not add more clashes.
-- **Happy Hare owns `T0..Tn`, `MMU_*` and `_MMU_*`.** When both are installed, our `T0..T3` would
-  clash. Keep the tool-change body in `CFS_CHANGE_SPOOL`, so `T*` stays a thin wrapper.
+- **`SET_ACTIVE_SPOOL`:** Moonraker/Spoolman's macro, `SET_ACTIVE_SPOOL ID=<spoolman id>` with
+  `CLEAR_ACTIVE_SPOOL` (both call the remote method `spoolman_set_active_spool`). Ours was renamed
+  to `CFS_SET_ACTIVE_SPOOL SPOOL=1..4` (a CFS slot) on 2026-12-12. Never define the unprefixed names.
+- **Every command and macro we add starts with `CFS_`** (internal ones with `_CFS_`). The exceptions
+  are the slicer hooks `START_PRINT`, `END_PRINT` (`config/start_print.cfg`) and `T0`..`T3`
+  (`config/cfs_tools.cfg`). Both files are optional includes in `cfs_active.cfg`.
+- **Happy Hare owns `T0..Tn`, `MMU_*` and `_MMU_*`** (its `Tx` macros call `MMU_CHANGE_TOOL`), and
+  its optional `client_macros.cfg` defines `PAUSE` / `RESUME` / `CANCEL_PRINT`. With Happy Hare,
+  leave out the `cfs_tools.cfg` include. Keep the tool-change body in `CFS_CHANGE_SPOOL`, so `T*`
+  stays a thin wrapper.
+- **Filament sensor objects:** the driver registers `filament_switch_sensor cfs_spool1..4` and
+  answers `SET_FILAMENT_SENSOR` / `QUERY_FILAMENT_SENSOR SENSOR=cfs_spoolN`, so Mainsail and Fluidd
+  toggles work. Do not register sensor objects without those commands.
 - **Kalico:** same Jinja and `printer` object as Klipper. Check any option a macro reads in the
   Kalico docs too.
 
@@ -44,7 +52,7 @@ others disagree with Klipper, follow Klipper and note the difference in a commen
 | `M600` filament change, `M701` / `M702` load/unload | Not built in. Write a macro (`PAUSE` / `RESUME` based) |
 | `G10` / `G11` retract | Only with `[firmware_retraction]` |
 | `G4 S<sec>` | `G4 P<ms>` (milliseconds) |
-| `G28 XY` | `G28 X Y`. **`G28 XY` (no space) homes all axes, including Z** on this printer. Use `HOME_XY` |
+| `G28 XY` | `G28 X Y`. **`G28 XY` (no space) homes all axes, including Z** on this printer. Use `CFS_HOME_XY` |
 | `M104 T1 S200` per tool | One `extruder`. `M104 S` / `M109 S`, or `SET_HEATER_TEMPERATURE HEATER=extruder TARGET=` |
 | Waiting is implicit | `M400` waits for moves. `M109` / `M190` / `TEMPERATURE_WAIT` wait for heaters |
 | `M118` for logs | `M118` / `RESPOND` work in the console, but `M118` from a print file is not logged |

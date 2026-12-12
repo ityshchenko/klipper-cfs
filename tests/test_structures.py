@@ -39,9 +39,13 @@ class DummyReactor:
 class DummyGcode:
     def __init__(self):
         self.commands = {}
+        self.mux = {}
 
     def register_command(self, name, fn, desc=None):
         self.commands[name] = (fn, desc)
+
+    def register_mux_command(self, cmd, key, value, fn, desc=None):
+        self.mux.setdefault((cmd, key), {})[value] = fn
 
 
 class DummyPrinter:
@@ -349,14 +353,29 @@ def test_presence_refresh_respects_interval(conn):
 def test_spool_sensors_report_filament_detected(conn):
     conn._cache_presence(0x0D)
     assert (
-        conn.printer.objects["filament_switch_sensor spool3"].get_status()[
+        conn.printer.objects["filament_switch_sensor cfs_spool3"].get_status()[
             "filament_detected"
         ]
         is True
     )
     assert (
-        conn.printer.objects["filament_switch_sensor spool2"].get_status()[
+        conn.printer.objects["filament_switch_sensor cfs_spool2"].get_status()[
             "filament_detected"
         ]
         is False
     )
+
+
+def test_spool_sensors_answer_the_klipper_sensor_commands(conn):
+    # [logic] Mainsail/Fluidd call these with SENSOR=<name> for every sensor object.
+    mux = conn.printer.gcode.mux
+    query = mux[("QUERY_FILAMENT_SENSOR", "SENSOR")]
+    setter = mux[("SET_FILAMENT_SENSOR", "SENSOR")]
+    assert sorted(query) == ["cfs_spool%d" % n for n in range(1, 5)]
+    conn._cache_presence(0x04)
+    cmd = DummyCmd({})
+    query["cfs_spool3"](cmd)
+    assert cmd.messages[-1] == "Filament Sensor cfs_spool3: filament detected"
+    setter["cfs_spool3"](DummyCmd({"ENABLE": 0}))
+    sensor = conn.printer.objects["filament_switch_sensor cfs_spool3"]
+    assert sensor.get_status()["enabled"] is False

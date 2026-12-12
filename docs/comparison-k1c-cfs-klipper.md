@@ -31,7 +31,7 @@ Upstream fields that our captures cannot check: 0x07 connection motor, 0x03 rema
 
 | # | Problem | Upstream fix | Status here |
 |---|---|---|---|
-| 1 | EXTRUDE_ERR8 and red LED stay latched after a load | box mode IDLE `04 00 01` | `CFS_CLEAR_BOX_ERROR`, called from `RESET_CFS_ERROR`. May explain our open "red LED cause" |
+| 1 | EXTRUDE_ERR8 and red LED stay latched after a load | box mode IDLE `04 00 01` | `CFS_CLEAR_BOX_ERROR`, called from `CFS_CLEAR_ERROR`. May explain our open "red LED cause" |
 | 2 | Slot switching failed until the loaded slot was set to PRINT | `04 <mask> 00` after the load | sent by `_CFS_CHANGE_NEXT` once the extruder sensor triggers. Matches the stock order [log] |
 | 3 | Box keeps its address across power cycles and stops answering the broadcast | try `A2` at `box_addr` first, then broadcast | we only use `A2` at `default_addr`, so we never needed the broadcast. Do not add address assignment without a capture |
 | 4 | Unload jams without tip forming (one slot needed the idler lever released) | cut, then `TIP_FORM_STEPS`, then `11 00 00` before each -15 mm pull | `CFS_TIP_FORM`, off by default (`CFS_CHANGE_PARAMS.tip_form`). Check-ins not added |

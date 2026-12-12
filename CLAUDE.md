@@ -11,7 +11,9 @@ config/                    Klipper configs copied to the printer
   creality_cfs.cfg           [creality_cfs] options (decimal codes); debug_dump on
   cfs_macros.cfg             tool change, cut, purge, feed-to-sensor, rewind, state (CFS_STATE)
   cfs_active.cfg             the include printer.cfg uses instead of box.cfg
-  start_print.cfg, test_extrusion.cfg
+  cfs_tools.cfg              T0..T3 (optional include; leave out with Happy Hare)
+  start_print.cfg            START_PRINT / END_PRINT slicer hooks (optional include)
+  test_extrusion.cfg
 tests/                     pytest; serial is stubbed; frames replayed from dumps/
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor
   macro_runner.py            renders config macros with Jinja2 like Klipper, runs CFS_* on the real driver
@@ -99,7 +101,7 @@ Deploying to the printer (K1 Max, `root@drukarka.localdomain`; password is not s
 - Gcode from the host goes through Moonraker: `POST http://drukarka.localdomain:7125/printer/gcode/script` and `GET /printer/objects/query?creality_cfs`. A macro error comes back as a generic HTTP error, so read the message in `klippy.log`.
 - Quick capture with no restart: `CFS_DEBUG_DUMP ENABLE=1`, `CFS_DUMP_MARK TEXT="step"` before each step, then copy the `logs/cfs_dump_*` files. Use the proxy below when the driver's own serial layer is under test.
 - Capture while testing: stop Klipper, start `tools/cfs_serial_proxy.py run` from `/usr/data/cfs-capture/` (persistent; `/tmp` is tmpfs), set `serial: /tmp/cfs_virt` in the printer's `creality_cfs.cfg`, start Klipper, and put a `mark` before each step. When done, copy the files into `dumps/<folder>/`, check the md5, then delete them from the printer. README.md, "Capturing RS485 traffic", has the commands.
-- Slot 1 on the test box is out of service (hardware fault or clog; it still reports filament present). Do not address it: no `T0`, no `CFS_CHANGE_SPOOL SPOOL=1`, no `CFS_UNLOAD_ALL` or `REWIND_ACTIVE_SPOOL` while the box reports slot 1 in the path (with no active spool they rewind the path spool from `08 01`), no `MASK=15` pre-loading.
+- Slot 1 on the test box is out of service (hardware fault or clog; it still reports filament present). Do not address it: no `T0`, no `CFS_CHANGE_SPOOL SPOOL=1`, no `CFS_UNLOAD_ALL` or `CFS_REWIND_ACTIVE_SPOOL` while the box reports slot 1 in the path (with no active spool they rewind the path spool from `08 01`), no `MASK=15` pre-loading.
 - After a CFS power loss the box answers only the A1 broadcast (it has lost its address). The heartbeat notices the missed A2, broadcasts A1 and assigns the address again with A0 (`auto_address`, `_readdress`); `CFS_ADDRESS` does the same by hand. `readdress_count` and `box_uid` are in `printer.creality_cfs`.
 
 ## Architecture
@@ -120,12 +122,13 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 
 2. **Macros, `config/cfs_macros.cfg`** (Klipper `gcode_macro` / `delayed_gcode` / `gcode_button`). Motion, cutting and tool-change logic lives here, not in the driver:
    - `CFS_STATE` holds the active slot, cut flags and probe state as gcode variables.
-   - Tool change: `T0`..`T3` call `CFS_CHANGE_SPOOL`. A change to the already-active slot is a no-op. With no active slot (for example after a restart) the box connections bank tells which slot is loaded. With nothing loaded it is a first load from any slot, with no cut and no rewind. Heating is not done here: OrcaSlicer's tool-change G-code sets the temperatures, and in manual tests you heat first. Tested on the printer 2026-12-10: changes 2 → 3 → 4 at 240 °C (`dumps/capture-2026-12-10-cut-purge-change-2-3-4/`).
+   - Names: every command and macro starts with `CFS_` / `_CFS_`, except `START_PRINT`, `END_PRINT` and `T0`..`T3` (`tests/test_names.py`). Moonraker's Spoolman `SET_ACTIVE_SPOOL ID=` is not ours; ours is `CFS_SET_ACTIVE_SPOOL SPOOL=`.
+   - Tool change: `T0`..`T3` (`config/cfs_tools.cfg`) call `CFS_CHANGE_SPOOL`. A change to the already-active slot is a no-op. With no active slot (for example after a restart) the box connections bank tells which slot is loaded. With nothing loaded it is a first load from any slot, with no cut and no rewind. Heating is not done here: OrcaSlicer's tool-change G-code sets the temperatures, and in manual tests you heat first. Tested on the printer 2026-12-10: changes 2 → 3 → 4 at 240 °C (`dumps/capture-2026-12-10-cut-purge-change-2-3-4/`).
    - `CFS_PURGE`: at the chute, extrude `load_length` (120, sensor to nozzle) + `purge_length` (20), wait `purge_dwell`, then bump `chute_bumps` times. All are variables in `CFS_CHANGE_PARAMS`, to tune.
    - Cut: `[gcode_button cfs_cut]` reads the factory cutter endstop on `nozzle_mcu:PA8`. `CFS_CHECK_CUTTER` moves PRECUT → CUT and checks the bumper is pressed there, then sets `CFS_STATE.cut_verified`. `CFS_CUT_FILAMENT` refuses until that check has passed this boot (see `docs/cut-sequence.md`). Positions come from `[cfs_positions]` (`extras/cfs_positions.py`, `CFS_TEACH_POS`).
    - Tool change stages (`_CFS_CHANGE_NEXT`): detect (only when `active_spool` is 0: `08 01` → `printer.creality_cfs.path_spool`), start, cut (`CFS_CUT_FILAMENT`, then retract `cut_retract` 20 mm at 360 like stock, because the blade stays in the cut until then), rewind, park (PRECHUTE; Z only if homed), feed, feed_wait, purge (`CFS_PURGE`), done. Spool materials on the test box: 2 PLA (200 °C), 3 and 4 PETG (240 °C).
    - `CFS_SAFE_MOVE` backs off to `precut_y - 30` only when X travels. PRECUT/CUT and PRECHUTE/CHUTE share X.
-   - Loading uses `FEED_TO_SENSOR` (one `CFS_FEED ... SENSOR=filament_sensor_2`, `CAP=2500` as a safety limit; the tubes are about 2 m). **The box feed counter is not validated** (unit unknown), so do not load with `CFS_FEED LENGTH=`.
+   - Loading uses `CFS_FEED_TO_SENSOR` (one `CFS_FEED ... SENSOR=filament_sensor_2`, `CAP=2500` as a safety limit; the tubes are about 2 m). **The box feed counter is not validated** (unit unknown), so do not load with `CFS_FEED LENGTH=`.
    - In a macro, `action_raise_error` aborts the whole template before any line runs (Klipper renders it first). So use `_CFS_FAIL MSG=...` as the last line when earlier lines must run.
    - `config/start_print.cfg` is a Klipper-docs style `START_PRINT`. `END_PRINT` in `cfs_macros.cfg` has no box calls.
 
@@ -151,4 +154,4 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 - Addressing: A1 to `FE` with data `fe fe` is answered only by an unaddressed box, from `FE`, with `01 <state>` + 12-byte UID. A0 to `FE` with `<addr>` + UID assigns the address; the reply comes from `<addr>`, up to 3 copies. A2 and A3 replies carry the same `01 <state>` + UID.
 - Box state byte (`box_state`): `00` normally. It is `01` after a CFS-only power loss with the printer running. Then the LEDs blink red and the box answers only A0-A3, no function request, until the printer and the CFS are power-cycled together. A printer reboot alone, `04 00 01` and repeating A0/A3 do not clear it. Evidence: `dumps/capture-2026-12-10-power-loss-readdress/`.
 - Klipper's `getint` rejects hex literals in `.cfg` files. Write option values in decimal.
-- Typing `G28 XY` (no space) homes all axes, including Z, because Klipper reads `XY` as one parameter. Use `HOME_XY` (`G28 X Y`).
+- Typing `G28 XY` (no space) homes all axes, including Z, because Klipper reads `XY` as one parameter. Use `CFS_HOME_XY` (`G28 X Y`).

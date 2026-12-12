@@ -11,7 +11,7 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 |---|---|---|
 | Frame codec, CRC, addressing (A0–A3), heartbeat | works | captures 2026-12-08 and 2026-12-10 |
 | Spool presence (`08 00`), connections bank (`08 01`), buffer state (`05`), measuring wheel (`0E`) | works, read-only | capture 2026-12-10 |
-| Feed to the extruder sensor (`FEED_TO_SENSOR`) | **works for slots 2, 3 and 4; more testing needed** | `dumps/capture-2026-12-10-feed-spools-2-4/` |
+| Feed to the extruder sensor (`CFS_FEED_TO_SENSOR`) | **works for slots 2, 3 and 4; more testing needed** | `dumps/capture-2026-12-10-feed-spools-2-4/` |
 | Rewind (`_CFS_REWIND_SPOOL`) | **works for slots 2, 3 and 4; more testing needed.** The box ends the rewind by itself; the stop condition is not known | same capture |
 | Feed by length (`CFS_FEED LENGTH=`) | **not validated.** The unit of the box counter is not known. Do not use it for loading | — |
 | Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
@@ -154,16 +154,40 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 
 | Macro | What it does |
 |---|---|
-| `T0`..`T3`, `CFS_CHANGE_SPOOL SPOOL=n` | Tool change: cut, retract 20 mm, rewind the old spool, feed to the sensor, set print mode, `CFS_PURGE`. If the active spool is unknown (after a restart) it asks the box which slot is in the path (`08 01`); with nothing loaded it is a first load from any spool. Does not heat: set the temperature first |
+| `T0`..`T3` (`config/cfs_tools.cfg`), `CFS_CHANGE_SPOOL SPOOL=n` | Tool change: cut, retract 20 mm, rewind the old spool, feed to the sensor, set print mode, `CFS_PURGE`. If the active spool is unknown (after a restart) it asks the box which slot is in the path (`08 01`); with nothing loaded it is a first load from any spool. Does not heat: set the temperature first |
 | `CFS_PURGE [LOAD=] [LEN=] [BUMPS=]` | At the chute: extrude `load_length` (120, sensor to nozzle) + `purge_length` (20), wait `purge_dwell`, bump PRECHUTE → CHUTE `chute_bumps` times at the cut speed. Variables in `CFS_CHANGE_PARAMS` |
-| `FEED_TO_SENSOR SPOOL=n [SENSOR=filament_sensor_2] [CAP=2500]` | One feed that stops on the extruder sensor. `CAP` is only a safety limit (the tubes are about 2 m) |
-| `_CFS_REWIND_SPOOL SPOOL=n`, `REWIND_ACTIVE_SPOOL`, `CFS_UNLOAD_ALL` | Rewind: IDLE, then `11 <m> 00`, then `11 <m> 01` |
+| `CFS_FEED_TO_SENSOR SPOOL=n [SENSOR=filament_sensor_2] [CAP=2500]` | One feed that stops on the extruder sensor. `CAP` is only a safety limit (the tubes are about 2 m) |
+| `_CFS_REWIND_SPOOL SPOOL=n`, `CFS_REWIND_ACTIVE_SPOOL`, `CFS_UNLOAD_ALL` | Rewind: IDLE, then `11 <m> 00`, then `11 <m> 01` |
 | `CFS_CHECK_CUTTER`, `CFS_CUT_FILAMENT` | Cutter bumper check, then the cut stroke (refused until the check passes this boot) |
-| `CFS_TEACH_POS NAME=`, `CFS_SAFE_MOVE`, `HOME_XY` | Positions and safe moves (`HOME_XY` = `G28 X Y`; `G28 XY` homes Z too) |
+| `CFS_TEACH_POS NAME=`, `CFS_SAFE_MOVE`, `CFS_HOME_XY` | Positions and safe moves (`CFS_HOME_XY` = `G28 X Y`; `G28 XY` homes Z too) |
 | `CFS_FLUSH LEN= / VOLUME=`, `CFS_TIP_FORM` | Purge into the chute, tip forming (off by default) |
-| `RESET_CFS_ERROR`, `CFS_AUTO_REFILL_ON/OFF` | Clear errors (host and box), pre-loading on all slots |
-| `FILAMENT_STEP_CHECK`, `FILAMENT_FEED/EXTRUDE/RETRACT/REWIND` | Manual steps for testing |
-| `START_PRINT` (`config/start_print.cfg`), `END_PRINT` | Print start/end without box calls |
+| `CFS_CLEAR_ERROR`, `CFS_AUTO_REFILL_ON/OFF` | Clear errors (host and box), pre-loading on all slots |
+| `CFS_FILAMENT_STEP_CHECK`, `CFS_FILAMENT_FEED/EXTRUDE/RETRACT/REWIND` | Manual steps for testing |
+| `START_PRINT`, `END_PRINT` (`config/start_print.cfg`) | Print start/end without box calls |
+| `CFS_SET_ACTIVE_SPOOL SPOOL=n`, `CFS_FEED_ACTIVE_SPOOL` | Set the active slot (no bus traffic), feed it by a length |
+
+### Compatibility: Spoolman, Happy Hare, Mainsail/Fluidd
+
+- Every command and macro starts with `CFS_` (internal ones with `_CFS_`), except the slicer hooks
+  `START_PRINT` / `END_PRINT` (`config/start_print.cfg`) and `T0`..`T3` (`config/cfs_tools.cfg`).
+  Both files are optional includes in `cfs_active.cfg`. `tests/test_names.py` checks this.
+- **Spoolman:** Moonraker's `SET_ACTIVE_SPOOL ID=` and `CLEAR_ACTIVE_SPOOL` are free for Moonraker.
+  The CFS slot is set with `CFS_SET_ACTIVE_SPOOL SPOOL=1..4`. The tool change does not tell
+  Spoolman which spool is loaded yet.
+- **Happy Hare** provides its own `T0..Tn` (they call `MMU_CHANGE_TOOL`): leave out the
+  `cfs_tools.cfg` include. Happy Hare cannot drive the CFS; there is no Happy Hare backend for it.
+- **Mainsail/Fluidd:** the per-slot presence objects are `filament_switch_sensor cfs_spool1..4`, and
+  `QUERY_FILAMENT_SENSOR` / `SET_FILAMENT_SENSOR SENSOR=cfs_spoolN` answer for them. They report
+  box presence only; they trigger no runout action.
+
+Renamed on 2026-12-12 (old → new): `SET_ACTIVE_SPOOL` → `CFS_SET_ACTIVE_SPOOL`,
+`FEED_TO_SENSOR[_STOP]` → `CFS_FEED_TO_SENSOR[_STOP]`, `FEED_ACTIVE_SPOOL` /
+`REWIND_ACTIVE_SPOOL` → `CFS_FEED_ACTIVE_SPOOL` / `CFS_REWIND_ACTIVE_SPOOL`,
+`FILAMENT_FEED/EXTRUDE/RETRACT/REWIND/STEP_CHECK` → `CFS_FILAMENT_*`, `RESET_CFS_ERROR` →
+`CFS_CLEAR_ERROR`, `HOME_XY` → `CFS_HOME_XY`, `TEST_EXTRUSION` → `CFS_TEST_EXTRUSION`, sensor objects
+`spoolN` → `cfs_spoolN`. `SAVE_PREPARE_SPOOLCHANGE_POSITION` and
+`SAVE_PREPARE_FILAMENT_CUT_POSITION` were removed (`[cfs_positions]` replaces them; the park Z is
+`CFS_CHANGE_PARAMS.park_z`).
 
 Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
 
@@ -177,11 +201,11 @@ Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
   on a cut tip). Like stock, the driver then waits up to `feed_late_sensor_time` (8 s) for the
   extruder sensor; a late sensor is a good load (`sensor_late`, with a warning). Without it, it
   feeds again `feed_retries` times (IDLE, rewind op 01, new start), then stops with an error: run
-  `RESET_CFS_ERROR` and check the path. Tested by replaying the captures, not yet seen on the
+  `CFS_CLEAR_ERROR` and check the path. Tested by replaying the captures, not yet seen on the
   printer with this driver. Analysis: `docs/extrude-err8.md`.
-- After a Klipper restart `CFS_STATE.active_spool` is 0. The tool change, `REWIND_ACTIVE_SPOOL` and
+- After a Klipper restart `CFS_STATE.active_spool` is 0. The tool change, `CFS_REWIND_ACTIVE_SPOOL` and
   `CFS_UNLOAD_ALL` then read the loaded spool from the box (connections bank `08 01`);
-  `FEED_ACTIVE_SPOOL` needs `SET_ACTIVE_SPOOL` first.
+  `CFS_FEED_ACTIVE_SPOOL` needs `CFS_SET_ACTIVE_SPOOL` first.
 - The box does not answer the heartbeat while the host polls a feed. The driver skips the heartbeat
   during a feed (fixed 2026-12-10, after the heartbeat had closed the port mid-feed).
 - The factory macros in `gcode_macro.cfg` still call removed `BOX_*` commands.

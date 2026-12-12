@@ -33,8 +33,8 @@ directory and are not loaded.
   variable. They fail if used.
 - `CFS_CUT_FILAMENT` raises an error until the cut stroke is verified (see `docs/cut-sequence.md`).
   Any tool change after the first one stops there, by design.
-- `FEED_ACTIVE_SPOOL` feeds by length (default `CFS_STATE.feed_length`). The box counter unit is
-  not validated, so do not load with it. Loads use `FEED_TO_SENSOR`, which stops on
+- `CFS_FEED_ACTIVE_SPOOL` feeds by length (default `CFS_STATE.feed_length`). The box counter unit is
+  not validated, so do not load with it. Loads use `CFS_FEED_TO_SENSOR`, which stops on
   `filament_sensor_2` (tested on slots 2 to 4, 2026-12-10).
 - Rewind: the box ends op 1 by itself (17 to 25 s). `_CFS_REWIND_SPOOL` does not check the
   sensors afterwards. `CFS_FILAMENT_STATUS DATA_HEX=01` reading `00` shows the shared path is clear.
@@ -73,7 +73,7 @@ No feed, rewind, heater or motion command has been sent.
 - `CFS_CUT_PROBE` refuses while a probe is running (`cut_probe_active`). `CFS_CUT_PROBE_STOP` cancels a run without moving.
 - After contact the probe backs off to pre-cut Y (230.00) instead of staying on the blade.
 - `CFS_CUT_PROBE` needs X and Y homed, and the loop stops if homing is lost.
-- `HOME_XY` macro added: `G28 X Y`. Use it instead of `G28 XY`. The `G28 XY` typo itself cannot be fixed by macros: the
+- `CFS_HOME_XY` macro added: `G28 X Y`. Use it instead of `G28 XY`. The `G28 XY` typo itself cannot be fixed by macros: the
   Creality `prtouch_v2` handler reads the joined token as "no axes" and homes Z.
 - On the printer, `sensorless.cfg` `_IF_MOVE_XY` no longer calls `_IF_HOME_Z`, so XY homing does not lift Z.
   Backup: `/usr/data/printer_data/config/backup-pre-macro-fix-20261209_002819/sensorless.cfg`.
@@ -89,7 +89,7 @@ Stored in `printer.cfg` so they survive restarts. Set them only after maintenanc
    [cfs_positions]
    ```
 
-2. Teach each point with the head at the position (HOME_XY first; CUT needs `cfs_cut` PRESSED):
+2. Teach each point with the head at the position (CFS_HOME_XY first; CUT needs `cfs_cut` PRESSED):
 
    ```
    CFS_TEACH_POS NAME=PRECUT
@@ -117,7 +117,7 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 
 ## CFS_UNLOAD_ALL (force rewind of one spool)
 
-`CFS_UNLOAD_ALL` rewinds one spool (OP 0, then OP 1). It is the active spool (`CFS_STATE active_spool`), or with none set (after a restart) the spool the box reports in the shared path (connections bank `08 01`, `path_spool`). With nothing in the path it moves nothing. Spool presence is no longer used: a present spool is not necessarily loaded, and on the test box it picked the faulty slot 1. It does not rewind all four, since empty slots and a failed rewind stopped the old chain. `REWIND_ACTIVE_SPOOL` uses the same fallback.
+`CFS_UNLOAD_ALL` rewinds one spool (OP 0, then OP 1). It is the active spool (`CFS_STATE active_spool`), or with none set (after a restart) the spool the box reports in the shared path (connections bank `08 01`, `path_spool`). With nothing in the path it moves nothing. Spool presence is no longer used: a present spool is not necessarily loaded, and on the test box it picked the faulty slot 1. It does not rewind all four, since empty slots and a failed rewind stopped the old chain. `CFS_REWIND_ACTIVE_SPOOL` uses the same fallback.
 
 ## Deploy 2026-12-10 (capture mode)
 
@@ -146,10 +146,10 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
   is the by-id path. Klipper is ready, the box is connected with `box_state` 0, and the connections
   bank reads spool 4.
 - Deployed (2026-12-12 20:55): the driver and `cfs_macros.cfg` from commit `d98b3af` (EXTRUDE_ERR8
-  recovery, the path-spool fallback of `REWIND_ACTIVE_SPOOL` and `CFS_UNLOAD_ALL`). The printer's
+  recovery, the path-spool fallback of `CFS_REWIND_ACTIVE_SPOOL` and `CFS_UNLOAD_ALL`). The printer's
   `creality_cfs.cfg` was not replaced (by-id `serial:`); `feed_late_sensor_time` and
   `feed_retries` use the driver defaults (8.0, 1). Checked: Klipper ready, `box_state` 0, and
-  `REWIND_ACTIVE_SPOOL` with an empty path sent only `08 01` (reply `00`) and refused. Spool 4 was
+  `CFS_REWIND_ACTIVE_SPOOL` with an empty path sent only `08 01` (reply `00`) and refused. Spool 4 was
   rewound at 20:21 (stock frames, all status 00), so nothing is loaded. Backup of the replaced
   files: `/usr/data/cfs-capture/backup-ff914b5/`.
 - Backup of the files replaced on 2026-12-10: `/usr/data/cfs-capture/backup-340a194/`

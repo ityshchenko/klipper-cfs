@@ -4,7 +4,7 @@ Labels: [log] seen in a capture or klippy log; [up] from tomaspakosta/k1c-cfs-kl
 
 ## What happened
 
-At 03:19:28 `FEED_TO_SENSOR SPOOL=2` (PLA) ended with box status `0x0C` (EXTRUDE_ERR8) instead of the
+At 03:19:28 `CFS_FEED_TO_SENSOR SPOOL=2` (PLA) ended with box status `0x0C` (EXTRUDE_ERR8) instead of the
 extruder sensor (`dumps/capture-2026-12-10-cut-purge-change-2-3-4/`). The spool 2 tip was the end the
 cutter made at 03:04.
 
@@ -68,7 +68,7 @@ at 0, so compare times or deltas, not absolute values.
 
 ## Implemented (2026-12-12)
 
-`CFS_FEED SENSOR=` (so `FEED_TO_SENSOR` and the tool change):
+`CFS_FEED SENSOR=` (so `CFS_FEED_TO_SENSOR` and the tool change):
 
 1. On a 0x0C poll the stop goes out at once (sub 04, sub 06, unchanged). Then the driver checks
    the sensor every 0.05 s for `feed_late_sensor_time` (default 8.0 s). If it trips, the feed
@@ -82,13 +82,13 @@ at 0, so compare times or deltas, not absolute values.
 3. After a good load the macros send PRINT `04 <mask> 00`, as after a normal load and as stock
    did after its recovery. No IDLE is sent on success; the stock spool 1 recovery did not send
    one either.
-4. `FEED_TO_SENSOR` and the change's `feed_wait` stage take `sensor_late` as a load.
+4. `CFS_FEED_TO_SENSOR` and the change's `feed_wait` stage take `sensor_late` as a load.
    `printer.creality_cfs.last_feed_attempts` gives the number of feed starts.
 5. A feed without `SENSOR` still fails at once on 0x0C. M112 during the wait ends it with
    `aborted` and sends no retry.
 
 Tests: `tests/test_err8.py` (driver; the 03:19 frames and the stock Cube retry frames) and
-`tests/test_macros_replay.py` (`FEED_TO_SENSOR`, `feed_wait`).
+`tests/test_macros_replay.py` (`CFS_FEED_TO_SENSOR`, `feed_wait`).
 
 ## Hardware runs
 

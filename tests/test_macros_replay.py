@@ -112,7 +112,7 @@ def test_reset_cfs_error_sends_idle_when_connected(conn):
     conn._serial = CaptureSerial(conn, IDLE)
     r = _runner(conn)
     r.variables["CFS_STATE"]["error"] = "feed_cap"
-    r.run("RESET_CFS_ERROR")
+    r.run("CFS_CLEAR_ERROR")
     assert conn._serial.done()
     assert conn.error_state is None
     assert r.variables["CFS_STATE"]["error"] == ""
@@ -123,7 +123,7 @@ def test_reset_cfs_error_offline_sends_nothing(conn):
     conn.error_state = "x"
     conn._serial = CaptureSerial(conn, [])
     r = _runner(conn)
-    r.run("RESET_CFS_ERROR")
+    r.run("CFS_CLEAR_ERROR")
     assert conn._serial.writes == []
     assert conn.error_state is None
 
@@ -151,7 +151,7 @@ def test_feed_to_sensor_replays_stock_slot4_load(conn):
     # [dump] Cube capture 21:34:24 to 21:34:39: one feed, ended by sub 06.
     conn._serial = CaptureSerial(conn, SLOT4_LOAD, _trip_after_polls(conn, 6))
     r = _runner(conn)
-    r.run("FEED_TO_SENSOR SPOOL=4")
+    r.run("CFS_FEED_TO_SENSOR SPOOL=4")
     assert conn._serial.done()
     assert r.scheduled.get("_CFS_FEED_NEXT")
     assert r.run_delayed("_CFS_FEED_NEXT")
@@ -173,7 +173,7 @@ def test_feed_to_sensor_result_when_cap_runs_out(conn):
     conn._serial = CaptureSerial(conn, script)
     r = _runner(conn)
     with pytest.raises(MacroError, match="cap"):
-        r.run("FEED_TO_SENSOR SPOOL=4 CAP=500")
+        r.run("CFS_FEED_TO_SENSOR SPOOL=4 CAP=500")
     assert conn._serial.done()
     with pytest.raises(MacroError, match="stopped by 'cap'"):
         r.run_delayed("_CFS_FEED_NEXT")
@@ -316,7 +316,7 @@ CHANGE_POSITIONS = {
 def test_change_cut_stage_retracts_cut_piece_before_rewind(conn):
     # [log] Stock retracts 20 mm at 360 mm/min after each cut (Cube klippy log
     # 21:36:57). Test 2026-12-10 03:04: CFS_CUT_FILAMENT CUT_SPEED=7000, the cut
-    # switch stayed PRESSED until FILAMENT_RETRACT LENGTH=20 F=360, then the
+    # switch stayed PRESSED until CFS_FILAMENT_RETRACT LENGTH=20 F=360, then the
     # slot 2 rewind returned status 00. No bus frame is sent in this stage.
     conn._serial = CaptureSerial(conn, [])
     r = _runner(conn, temp=200.0, positions=CHANGE_POSITIONS)
@@ -638,7 +638,7 @@ def test_feed_to_sensor_takes_a_late_sensor_as_a_load(conn):
 
     conn._serial = CaptureSerial(conn, ERR8_SLOT2_LOAD, on_write)
     r = _runner(conn)
-    r.run("FEED_TO_SENSOR SPOOL=2")
+    r.run("CFS_FEED_TO_SENSOR SPOOL=2")
     assert conn._serial.done()
     assert r.run_delayed("_CFS_FEED_NEXT")
     st = r.variables["CFS_STATE"]
@@ -665,7 +665,7 @@ def test_rewind_active_spool_after_restart_uses_the_path_spool(conn):
     # in the path (08 01 -> 08), and the rewind frames of 20:20:59.
     conn._serial = CaptureSerial(conn, PATH_SLOT4 + SLOT4_REWIND_OK)
     r = _runner(conn)
-    r.run("REWIND_ACTIVE_SPOOL")
+    r.run("CFS_REWIND_ACTIVE_SPOOL")
     assert conn._serial.done()
     assert any("spool 4 in the shared path" in m for m in r.messages)
 
@@ -674,7 +674,7 @@ def test_rewind_active_spool_with_an_empty_path_moves_nothing(conn):
     # [dump] 08 01 -> 00 (nothing loaded): only the read is sent.
     conn._serial = CaptureSerial(conn, PATH_EMPTY)
     with pytest.raises(MacroError, match="reports no spool in the shared path"):
-        _runner(conn).run("REWIND_ACTIVE_SPOOL")
+        _runner(conn).run("CFS_REWIND_ACTIVE_SPOOL")
     assert conn._serial.done()
 
 

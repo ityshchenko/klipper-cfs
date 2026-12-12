@@ -92,7 +92,7 @@ Open points:
 - A nozzle left loaded from the previous print is not detected by the first-load branch.
   If the previous print left filament in the hotend, the first feed adds to it.
 - `START_PRINT=8` in the stock macro is not understood. Its CFS equivalent is the first feed
-  length (`FEED_ACTIVE_SPOOL` default), which is still a placeholder.
+  length (`CFS_FEED_ACTIVE_SPOOL` default), which is still a placeholder.
 - The retraction after the first feed is not defined for CFS.
 - The Orca template changes (drop `SET_SKEW`/`SKEW_PROFILE`, keep `START_PRINT` params and the
   initial `T`) are not made. They belong in the Orca profile, not in this repo.

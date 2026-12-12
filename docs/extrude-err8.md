@@ -54,20 +54,47 @@ at 0, so compare times or deltas, not absolute values.
 - [log] Stock does not give up on the first 0x0C either (spool 1 load: recovered; Cube slot 2:
   retry loop).
 
-## Steps to fix (not implemented yet)
+## Stock recovery, read from the captures
 
-1. **Driver, `CFS_FEED SENSOR=`:** on status 0x0C, send the stop (04 + 06, as now). Then keep
-   checking the sensor for a grace time (new option `feed_late_sensor_time`, about 8 s, the stock
-   wait). If the sensor trips, end with reason `sensor_late`: a success, with a warning in the log.
-   Only without the sensor end with `status`. Test: replay the 03:19 frames (polls, the 0C reply,
-   04+06 replies) with the fake sensor turning on 2.5 s after the stop.
-2. **Box latch:** after `sensor_late`, send IDLE `04 00 01` (clears ERR8 and the red LED [up]), then
-   PRINT `04 <m> 00` as after a normal load. Check the order against a capture first.
-3. **Retry when the sensor never trips (stock loop):** IDLE `04 00 01`, rewind `11 <m> 01`, new feed
-   start, at most `box_extrude_retry_num` (stock 5) times. Stop retrying when the counter is flat
-   (broken filament, Cube 21:38). Replay the Cube 21:38 frames in a test.
-4. **Macros:** `FEED_TO_SENSOR` and the change `feed_wait` stage take `sensor_late` as success.
-5. **Evidence to collect:** during a load, poll buffer state `05` between the `10 <m> 05 00` polls,
-   to see whether the buffer goes full before 0x0C. Then load spools 2 and 3 (cut ends) a few
-   times under the proxy, and inspect a cut tip. If cut tips snag, try `CFS_TIP_FORM` or a
-   shorter retract after the cut.
+- [log] Spool 1, 20:47:46 (`dumps/capture-2026-12-08-spool1-extrude3x/`): 0x0C poll, then
+  `move to retry` (head to the retry position) and `extrude_process_stage7 inside retry loose: True`
+  at 20:47:49.5. At 20:47:54.3 (8 s after the 0x0C) sub 04, then sub 06. Then buffer `05`, PRINT
+  `04 01 00` and tighten `0F 00`, the frames of a normal load. No IDLE.
+- [log] Cube slot 2, 21:38:30 to 21:38:59: 0x0C with a flat counter; 6.5 s later sub 04 and polls;
+  0x0C again, then IDLE `04 00 01`, rewind `11 02 01` (reply after 0.8 s) and a new start. The
+  retry moved the counter by 572 units, then 0x0C again twice; then stock stopped feeding.
+- [inf] Sub 04 after a 0x0C resumes the feed. The driver does not use that: it sends its stop
+  (04 + 06) at once, as at 03:19, where the sensor still tripped 2.5 s later.
+
+## Implemented (2026-12-12)
+
+`CFS_FEED SENSOR=` (so `FEED_TO_SENSOR` and the tool change):
+
+1. On a 0x0C poll the stop goes out at once (sub 04, sub 06, unchanged). Then the driver checks
+   the sensor every 0.05 s for `feed_late_sensor_time` (default 8.0 s). If it trips, the feed
+   ends with reason `sensor_late`: a success, with a warning in the console and `klippy.log`.
+2. Otherwise it feeds again, at most `feed_retries` times (default 1, at most 5): IDLE
+   `04 00 01`, rewind `11 <mask> 01` (waits up to `rewind_timeout`), a new start. Each retry gets
+   the LENGTH (CAP) left over from the earlier attempts. When the retries run out the feed fails
+   with reason `status` and the error latches, as before.
+3. After a good load the macros send PRINT `04 <mask> 00`, as after a normal load and as stock
+   did after its recovery. No IDLE is sent on success; the stock spool 1 recovery did not send
+   one either.
+4. `FEED_TO_SENSOR` and the change's `feed_wait` stage take `sensor_late` as a load.
+   `printer.creality_cfs.last_feed_attempts` gives the number of feed starts.
+5. A feed without `SENSOR` still fails at once on 0x0C. M112 during the wait ends it with
+   `aborted` and sends no retry.
+
+Tests: `tests/test_err8.py` (driver; the 03:19 frames and the stock Cube retry frames) and
+`tests/test_macros_replay.py` (`FEED_TO_SENSOR`, `feed_wait`).
+
+## Still open
+
+- [inf] The retry follows stock without knowing why the stock rewind op 01 ends after 0.8 s here
+  and after 17–25 s in a normal rewind. Not checked on hardware.
+- Stock retried even with a flat counter (filament broken in the tube). The driver does the same,
+  limited to `feed_retries`.
+- Evidence to collect: during a load, poll buffer state `05` between the `10 <m> 05 00` polls, to
+  see whether the buffer goes full before 0x0C. Load spools 2 and 3 (cut ends) a few times with
+  `debug_dump` on, and inspect a cut tip. If cut tips snag, try `CFS_TIP_FORM` or a shorter
+  retract after the cut.

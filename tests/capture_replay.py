@@ -111,3 +111,34 @@ READDRESS_STATE_01 = [
     ),
 ]
 A2_OK_STATE_01 = [("f7010300a2da", "f7011100a201015c5130031491b0154c30393369")]
+
+
+# Cut-purge-change capture 2026-12-10 03:19:28-03:19:44: slot 2 load from a cut
+# tip. The sixth poll replies 0x0C (EXTRUDE_ERR8) and the driver stops with
+# sub 04 then sub 06. The extruder sensor read True at 03:19:46.9, about 2.5 s
+# after the stop.
+ERR8_SLOT2_LOAD = [
+    ("f70106ff100200007e", "f701040010000f"),  # 03:19:28 start
+    ("f70106ff100204002a", "f701030010cd"),  # sub 04
+    ("f70106ff100205003f", "f701070010c41f024ff6"),  # -636.04
+    ("f70106ff100205003f", "f701070010c476fb6263"),  # -987.93
+    ("f70106ff100205003f", "f701070010c4a717e211"),  # -1336.75
+    ("f70106ff100205003f", "f701070010c4d2e2c00d"),  # -1687.09
+    ("f70106ff100205003f", "f701070010c4fe3c2949"),  # -2033.88
+    ("f70106ff100205003f", "f701070c10c50bc7428d"),  # 03:19:44.203 0x0C -2236.45
+    ("f70106ff100204002a", None),  # 03:19:44.412 sub 04 (no reply wait)
+    ("f70106ff1002060000", None),  # 03:19:44.412 sub 06
+]
+# Cube capture 2026-12-08 21:38:38-21:38:51, slot 2: the stock retry after
+# 0x0C. IDLE, rewind op 01 (reply 0.8 s later), a new feed start and polls;
+# the third poll of the retry replies 0x0C again.
+ERR8_SLOT2_RETRY = [
+    ("f70105ff04000190", "f701030004a1"),  # 21:38:38.745 IDLE 04 00 01
+    ("f70105ff110201d8", "f701030011ca"),  # 21:38:38.781 rewind 11 02 01
+    ("f70106ff100200007e", "f701040010000f"),  # 21:38:39.655 start
+    ("f70106ff100204002a", "f701030010cd"),  # sub 04
+    ("f70106ff100205003f", "f701070010c497f27710"),  # -1215.58
+    ("f70106ff100205003f", "f701070010c4bd64af4d"),  # -1515.15
+    ("f70106ff100205003f", "f701070010c4df769482"),  # -1787.71
+]
+ERR8_SLOT2_RETRY_0C = ("f70106ff100205003f", "f701070c10c4df1c5c68")  # 21:38:51

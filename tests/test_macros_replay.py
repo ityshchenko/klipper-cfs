@@ -19,6 +19,7 @@ pytest.importorskip("jinja2")
 
 from extras.creality_cfs import CfsConnection  # noqa: E402
 from tests.capture_replay import (  # noqa: E402
+    ERR8_SLOT2_LOAD,
     IDLE,
     PRELOAD_OPEN_ALL,
     SLOT1_REWIND,
@@ -620,3 +621,76 @@ def test_cut_stage_waits_after_the_retract(conn):
     r.run_delayed("_CFS_CHANGE_NEXT")
     retract = r.other.index("G1 E-20.0 F360.0")
     assert r.other[retract + 1 : retract + 4] == ["G90", "M400", "G4 P300"]
+
+
+# --- EXTRUDE_ERR8 with a late sensor, and the rewind fallbacks -------------
+
+SLOT2_STOP_06 = bytes.fromhex("f70106ff1002060000")
+# 2026-12-12 dump 20:20:59-20:21:25: IDLE, rewind slot 4 OP 0 and OP 1, all 00.
+SLOT4_REWIND_OK = SLOT4_REWIND[:2] + [("f70105ff1108015a", "f701030011ca")]
+
+
+def test_feed_to_sensor_takes_a_late_sensor_as_a_load(conn):
+    # [dump] the 03:19 load: 0x0C, stop, then the sensor trips (03:19:46.9).
+    def on_write(frame):
+        if frame == SLOT2_STOP_06:
+            conn.sensor.detected = True
+
+    conn._serial = CaptureSerial(conn, ERR8_SLOT2_LOAD, on_write)
+    r = _runner(conn)
+    r.run("FEED_TO_SENSOR SPOOL=2")
+    assert conn._serial.done()
+    assert r.run_delayed("_CFS_FEED_NEXT")
+    st = r.variables["CFS_STATE"]
+    assert st["feed_result"] == "sensor_late"
+    assert st["error"] == ""
+    assert conn.error_state is None
+    assert any("reached filament_sensor_2" in m for m in r.messages)
+
+
+def test_change_feed_wait_goes_on_after_a_late_sensor(conn):
+    # [logic] feed_wait treats sensor_late like sensor: PRINT mode, then purge.
+    conn._serial = CaptureSerial(conn, SLOT4_PRINT_MODE)
+    r = _runner(conn)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="feed_wait", change_spool=4, feed_result="sensor_late")
+    r.scheduled["_CFS_CHANGE_NEXT"] = 1
+    r.run_delayed("_CFS_CHANGE_NEXT")
+    assert conn._serial.done()
+    assert st["change_stage"] == "purge"
+
+
+def test_rewind_active_spool_after_restart_uses_the_path_spool(conn):
+    # [dump] 2026-12-12: active_spool 0 after a restart, the box reads spool 4
+    # in the path (08 01 -> 08), and the rewind frames of 20:20:59.
+    conn._serial = CaptureSerial(conn, PATH_SLOT4 + SLOT4_REWIND_OK)
+    r = _runner(conn)
+    r.run("REWIND_ACTIVE_SPOOL")
+    assert conn._serial.done()
+    assert any("spool 4 in the shared path" in m for m in r.messages)
+
+
+def test_rewind_active_spool_with_an_empty_path_moves_nothing(conn):
+    # [dump] 08 01 -> 00 (nothing loaded): only the read is sent.
+    conn._serial = CaptureSerial(conn, PATH_EMPTY)
+    with pytest.raises(MacroError, match="reports no spool in the shared path"):
+        _runner(conn).run("REWIND_ACTIVE_SPOOL")
+    assert conn._serial.done()
+
+
+def test_unload_all_does_not_pick_a_present_spool_that_is_not_loaded(conn):
+    # [logic] slot 1 reports filament present (the faulty slot on the test box)
+    # but spool 4 is in the path: CFS_UNLOAD_ALL rewinds 4, never slot 1.
+    conn._presence_mask = 0x0F
+    conn._serial = CaptureSerial(conn, PATH_SLOT4 + SLOT4_REWIND_OK)
+    _runner(conn).run("CFS_UNLOAD_ALL")
+    assert conn._serial.done()
+
+
+def test_unload_all_with_an_empty_path_moves_nothing(conn):
+    # [logic] presence alone no longer selects a spool.
+    conn._presence_mask = 0x0F
+    conn._serial = CaptureSerial(conn, PATH_EMPTY)
+    with pytest.raises(MacroError, match="CFS_UNLOAD_ALL: no active spool"):
+        _runner(conn).run("CFS_UNLOAD_ALL")
+    assert conn._serial.done()

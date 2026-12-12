@@ -585,6 +585,16 @@ class CfsConnection:
             "feed_stall_epsilon", default=0.5, minval=0.0
         )
         self.feed_max_time = config.getfloat("feed_max_time", default=120.0, above=0.0)
+        # EXTRUDE_ERR8 (0x0C) on a SENSOR feed: the box stopped before the filament
+        # reached the toolhead. Wait this long for the sensor (stock waits about
+        # 8 s, capture 2026-12-08 20:47:46; at 2026-12-10 03:19 the sensor
+        # tripped 2.5 s after the stop). 0 disables the wait.
+        self.feed_late_sensor_time = config.getfloat(
+            "feed_late_sensor_time", default=8.0, minval=0.0
+        )
+        # Then feed again this many times: IDLE, rewind op 01, new start (stock
+        # Cube slot 2, 21:38:38). 0 disables it.
+        self.feed_retries = config.getint("feed_retries", default=1, minval=0, maxval=5)
         # Set by a failed feed or rewind. Cleared by CFS_RESET_ERROR.
         self.error_state = None
         # Heartbeat: the stock host sends an online check about every 4 s
@@ -1272,6 +1282,7 @@ class CfsConnection:
             "last_feed_spool": self._last_feed["spool"],
             "last_feed_reason": self._last_feed["reason"],
             "last_feed_length": self._last_feed["length"],
+            "last_feed_attempts": self._last_feed.get("attempts", 0),
             # From the last CFS_FILAMENT_STATUS DATA_HEX=01. path_spool is the
             # slot number for a single bit, 0 for an empty path, -1 otherwise.
             "path_mask": self._path_mask,
@@ -1464,7 +1475,9 @@ class CfsConnection:
     cmd_CFS_FEED_help = (
         "Feed filament from one slot. Stops on SENSOR (if given), LENGTH, "
         "stall, error status or timeout. LENGTH is the box counter and is not "
-        "validated: use SENSOR for real loads. Params: SPOOL=<1-4> "
+        "validated: use SENSOR for real loads. With SENSOR, EXTRUDE_ERR8 "
+        "waits feed_late_sensor_time for the sensor, then retries "
+        "feed_retries times. Params: SPOOL=<1-4> "
         "LENGTH=<mm> [SENSOR=<filament_switch_sensor name>] [ADDR=<1-255>]"
     )
 
@@ -1519,6 +1532,8 @@ class CfsConnection:
                     % status_name(result["parsed"]["status"])
                 )
 
+        last_status = {"value": None}
+
         def poll():
             result = self._query_frame(
                 addr, self.feed_fn, bytes([mask, 0x05, 0x00]), wait=True
@@ -1529,6 +1544,7 @@ class CfsConnection:
                 raise gcmd.error(
                     "cfs feed poll: bad length reply %s" % (_to_hex(parsed["data"]),)
                 )
+            last_status["value"] = parsed["status"]
             return parsed["status"], value
 
         def stop(reason):
@@ -1548,42 +1564,135 @@ class CfsConnection:
         def pause(seconds):
             self.reactor.pause(self.reactor.monotonic() + seconds)
 
+        def wait_for_sensor(seconds, step=0.05):
+            if seconds <= 0:
+                return False
+            waited = 0.0
+            while waited < seconds and not self._abort_feed:
+                if sensor():
+                    return True
+                pause(step)
+                waited += step
+            return not self._abort_feed and sensor()
+
+        def prepare_retry():
+            # Stock retry after 0x0C (Cube capture 2026-12-08 21:38:38, slot 2):
+            # box mode IDLE 04 00 01, rewind 11 <mask> 01, then a new feed start.
+            result = self._set_box_mode(addr, 0, "IDLE")
+            if result["parsed"]["status"] != 0:
+                raise gcmd.error(
+                    "cfs feed retry: box mode IDLE refused: status %s"
+                    % status_name(result["parsed"]["status"])
+                )
+            result = self._query_frame(
+                addr,
+                self.rewind_fn,
+                bytes([mask, 0x01]),
+                wait=True,
+                timeout=self.rewind_timeout,
+            )
+            if result["parsed"]["status"] != 0:
+                raise gcmd.error(
+                    "cfs feed retry: rewind refused: status %s"
+                    % status_name(result["parsed"]["status"])
+                )
+
         self._last_feed["reason"] = "running"
         self._feed_active = True
+        total = 0.0
+        attempts = 0
         try:
-            reason, moved, detail = run_feed(
-                start,
-                poll,
-                stop,
-                pause,
-                length,
-                self.feed_poll_interval,
-                self.feed_stall_polls,
-                self.feed_stall_epsilon,
-                self.feed_max_time,
-                should_stop=should_stop,
-            )
-            if reason == "sensor" and self._abort_feed:
-                reason, detail = "aborted", "klippy shutdown"
+            while True:
+                attempts += 1
+                last_status["value"] = None
+                reason, moved, detail = run_feed(
+                    start,
+                    poll,
+                    stop,
+                    pause,
+                    length - total,
+                    self.feed_poll_interval,
+                    self.feed_stall_polls,
+                    self.feed_stall_epsilon,
+                    self.feed_max_time,
+                    should_stop=should_stop,
+                )
+                total += moved
+                if reason == "sensor" and self._abort_feed:
+                    reason, detail = "aborted", "klippy shutdown"
+                    break
+                if sensor is None or reason != "status" or last_status["value"] != 0x0C:
+                    break
+                # EXTRUDE_ERR8: the box stopped before the filament reached
+                # the sensor (docs/extrude-err8.md). The stop is already sent.
+                logging.warning(
+                    "cfs: feed slot %d attempt %d: box stopped with %s before %s; "
+                    "waiting %.1f s for the sensor",
+                    spool,
+                    attempts,
+                    status_name(0x0C),
+                    sensor_name,
+                    self.feed_late_sensor_time,
+                )
+                if wait_for_sensor(self.feed_late_sensor_time):
+                    reason = "sensor_late"
+                    detail = "%s triggered after the box stopped (%s)" % (
+                        sensor_name,
+                        status_name(0x0C),
+                    )
+                    break
+                if self._abort_feed:
+                    reason, detail = "aborted", "klippy shutdown"
+                    break
+                if attempts > self.feed_retries or total >= length:
+                    detail = "%s; %s not triggered after %d attempt(s)" % (
+                        detail,
+                        sensor_name,
+                        attempts,
+                    )
+                    break
+                logging.warning(
+                    "cfs: feed slot %d: %s not triggered, retry %d of %d "
+                    "(IDLE, rewind op 01, feed again)",
+                    spool,
+                    sensor_name,
+                    attempts,
+                    self.feed_retries,
+                )
+                prepare_retry()
         except Exception as exc:
             # Start timeout or serial error: stop was already sent. Latch so the
             # next feed is refused until CFS_RESET_ERROR.
             self.error_state = "feed exception: %s" % (exc,)
-            self._last_feed = {"spool": spool, "reason": "exception", "length": None}
+            self._last_feed = {
+                "spool": spool,
+                "reason": "exception",
+                "length": None,
+                "attempts": attempts,
+            }
             raise
         finally:
             self._feed_active = False
-        self._last_feed = {"spool": spool, "reason": reason, "length": round(moved, 2)}
+        moved = total
+        self._last_feed = {
+            "spool": spool,
+            "reason": reason,
+            "length": round(moved, 2),
+            "attempts": attempts,
+        }
         if sensor_name and reason == "ok":
             # LENGTH ran out before the sensor: the filament did not arrive.
             reason, detail = "cap", "%s not triggered" % (sensor_name,)
             self._last_feed["reason"] = reason
-        if reason not in ("ok", "sensor"):
+        if reason not in ("ok", "sensor", "sensor_late"):
             self.error_state = "feed %s: %s" % (reason, detail)
             raise gcmd.error(
                 "cfs feed failed (%s), counter moved %.2f of "
                 "%.2f (unit not validated): %s" % (reason, moved, length, detail)
             )
+        if reason == "sensor_late":
+            logging.warning("cfs: feed slot %d: %s", spool, detail)
+            gcmd.respond_info("cfs: warning: %s" % (detail,))
         gcmd.respond_info(
             "cfs: feed slot %d ended by %s, counter moved %.2f "
             "(unit not validated)" % (spool, reason, moved)

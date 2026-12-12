@@ -117,7 +117,7 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 
 ## CFS_UNLOAD_ALL (force rewind of one spool)
 
-`CFS_UNLOAD_ALL` rewinds one spool (OP 0, then OP 1). It is the active spool (`CFS_STATE active_spool`), or the lowest spool the box reports present if none is set. It no longer rewinds all four, since empty slots and a failed rewind stopped the old chain. After a restart `active_spool` is 0, so run `CFS_PRESENCE` and check the spool before running it.
+`CFS_UNLOAD_ALL` rewinds one spool (OP 0, then OP 1). It is the active spool (`CFS_STATE active_spool`), or with none set (after a restart) the spool the box reports in the shared path (connections bank `08 01`, `path_spool`). With nothing in the path it moves nothing. Spool presence is no longer used: a present spool is not necessarily loaded, and on the test box it picked the faulty slot 1. It does not rewind all four, since empty slots and a failed rewind stopped the old chain. `REWIND_ACTIVE_SPOOL` uses the same fallback.
 
 ## Deploy 2026-12-10 (capture mode)
 

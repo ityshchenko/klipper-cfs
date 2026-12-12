@@ -174,10 +174,14 @@ Test procedures: `docs/feed-test-spools-2-4.md`, `docs/cut-sequence.md`.
   with its UID the driver assigns address 01 again with A0, like the stock host
   (`auto_address: True`; by hand: `CFS_ADDRESS`).
 - **EXTRUDE_ERR8 (`0x0C`) on a load** when the filament reaches the toolhead late (once in 7 loads,
-  on a cut tip). Stock waits for the sensor and goes on; the driver stops with an error. Run
-  `RESET_CFS_ERROR` and check the sensor. Analysis and fix plan: `docs/extrude-err8.md`.
-- After a Klipper restart `CFS_STATE.active_spool` is 0. The tool change reads the loaded slot from
-  the box, but `FEED_ACTIVE_SPOOL` / `REWIND_ACTIVE_SPOOL` need `SET_ACTIVE_SPOOL` first.
+  on a cut tip). Like stock, the driver then waits up to `feed_late_sensor_time` (8 s) for the
+  extruder sensor; a late sensor is a good load (`sensor_late`, with a warning). Without it, it
+  feeds again `feed_retries` times (IDLE, rewind op 01, new start), then stops with an error: run
+  `RESET_CFS_ERROR` and check the path. Tested by replaying the captures, not yet seen on the
+  printer with this driver. Analysis: `docs/extrude-err8.md`.
+- After a Klipper restart `CFS_STATE.active_spool` is 0. The tool change, `REWIND_ACTIVE_SPOOL` and
+  `CFS_UNLOAD_ALL` then read the loaded spool from the box (connections bank `08 01`);
+  `FEED_ACTIVE_SPOOL` needs `SET_ACTIVE_SPOOL` first.
 - The box does not answer the heartbeat while the host polls a feed. The driver skips the heartbeat
   during a feed (fixed 2026-12-10, after the heartbeat had closed the port mid-feed).
 - The factory macros in `gcode_macro.cfg` still call removed `BOX_*` commands.
@@ -209,9 +213,9 @@ Tests replay captured frames through a mock serial port. `tests/macro_runner.py`
 - [x] Feed to the extruder sensor and rewind, slots 2–4 (done; more testing needed: repeated runs, slot 1 after repair)
 - [x] Cut stroke with filament, retract, purge into the chute with bumps (done; tune purge size and dwell)
 - [x] Full tool change, slots 2 → 3 → 4 (done; more testing needed)
-- [ ] Recover from EXTRUDE_ERR8 like stock (late sensor, then retry loop), see `docs/extrude-err8.md`
+- [x] Recover from EXTRUDE_ERR8 like stock (late sensor, then retry loop), see `docs/extrude-err8.md` (replay tests; not yet seen on hardware)
 - [ ] Tool change inside a real print (OrcaSlicer change G-code, temperatures, Z hop)
-- [ ] Re-assign the box address automatically after a power loss (A1 → A0)
+- [x] Re-assign the box address automatically after a power loss (A1 → A0), checked in three power-cycle cases
 - [ ] Validate the feed counter unit, so `CFS_FEED LENGTH=` can be used
 - [ ] Rewind stop condition; measuring-wheel handoff
 - [ ] Humidity and temperature, RFID

@@ -101,5 +101,8 @@ controller.
 - Machine end G-code: `END_PRINT`. The current profile also has `SET_SKEW CLEAR=1` (see
   `docs/start-print-review.md`).
 - Quiet prints: `QUIET_MODE ENABLE=1` before the print, or `variable_enabled: 1` in
-  `config/k1max/quiet_mode.cfg`. `START_PRINT` applies it again after homing, because homing puts
-  the X/Y drivers back in spreadCycle.
+  `config/k1max/quiet_mode.cfg`. The X/Y drivers go to stealthChop, and velocity, acceleration,
+  accel_to_decel and square corner velocity run at 0.65 of what is requested, including every
+  `SET_VELOCITY_LIMIT` and `M204` Orca writes. Feed rates below the scaled max velocity (520 mm/s)
+  are not slowed: lower the print speeds in the process, or set a speed factor with `M220`.
+  `START_PRINT` applies the drivers again after homing, because homing puts them back in spreadCycle.

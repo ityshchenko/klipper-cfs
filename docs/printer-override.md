@@ -94,9 +94,13 @@ They are not part of the `config/*.cfg` deploy. Deploying them replaces the two 
 - Moved: `M205` and `M900` to `config/k1max/marlin_compat.cfg`, an optional include (commented out
   in the clean `printer.cfg`) for a Marlin-flavor slicer profile. With Orca's Klipper flavor they are
   not used (`docs/orca-slicer.md`).
-- New: `config/k1max/quiet_mode.cfg`, included by the clean `printer.cfg`. `QUIET_MODE ENABLE=1|0`
-  switches the X/Y TMC2209 drivers between stealthChop and spreadCycle and changes nothing else:
-  no motor current, speed or acceleration change. Sensorless homing (`sensorless.cfg`) stays the
+- New: `config/k1max/quiet_mode.cfg`, included by the clean `printer.cfg`. `QUIET_MODE ENABLE=1`
+  puts the X/Y TMC2209 drivers in stealthChop and scales max velocity, acceleration,
+  accel_to_decel and square corner velocity by `variable_factor` (0.65). It wraps
+  `SET_VELOCITY_LIMIT` and `M204`, so the values the slicer sends during the print are scaled too.
+  `ENABLE=0` puts back spreadCycle and the requested limits. The CFS cut and tool change save the
+  requested accel and velocity, not the scaled toolhead value, so their restore is not scaled
+  twice. Motor currents are never changed. Sensorless homing (`sensorless.cfg`) stays the
   only place a current may change, and only while homing. Homing returns the drivers to spreadCycle
   (this fork's `tmc.py` writes back the config value at the end of each homing move) [code], so
   `START_PRINT` applies quiet mode again after homing. `tests/test_k1max_clean.py` checks that no

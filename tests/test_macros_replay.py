@@ -538,6 +538,20 @@ def test_cut_released_at_precut_is_one_stroke(conn):
     assert r.other[-1] == "SET_VELOCITY_LIMIT ACCEL=5000.0"
 
 
+def test_cut_restores_the_requested_accel_under_quiet_mode(conn):
+    # [logic] config/k1max/quiet_mode.cfg scales the toolhead limits; the toolhead value (5000
+    # here) is already scaled, so restoring it would scale it twice. The cut restores the
+    # requested accel instead.
+    r = _cut_runner(conn, ["RELEASED"])
+    r.variables["QUIET_MODE"] = {
+        "limits_active": 1,
+        "req_accel": 8000.0,
+        "req_velocity": 800.0,
+    }
+    r.run("CFS_CUT_FILAMENT")
+    assert r.other[-1] == "SET_VELOCITY_LIMIT ACCEL=8000.0"
+
+
 def test_cut_still_pressed_at_precut_cuts_a_second_time(conn):
     # [log] 2026-12-10 15:52: cfs_cut stayed PRESSED at PRECUT after the cut (spool 4,
     # PETG). The macro bumps once more, PRECUT -> CUT -> PRECUT at cut_speed.

@@ -136,6 +136,10 @@ class MacroRunner:
                     self.delayed[name] = self.env.from_string(
                         parser.get(section, "gcode")
                     )
+                    # Klipper schedules it at startup when initial_duration > 0.
+                    initial = parser.getfloat(section, "initial_duration", fallback=0.0)
+                    if initial > 0:
+                        self.scheduled[name] = initial
 
     def has(self, name):
         if name.startswith("gcode_macro "):

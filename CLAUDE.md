@@ -14,7 +14,7 @@ config/                    Klipper configs copied to the printer
   cfs_tools.cfg              T0..T3 (optional include; leave out with Happy Hare)
   start_print.cfg            START_PRINT / END_PRINT slicer hooks (optional include)
   print_control.cfg          PAUSE / RESUME / CANCEL_PRINT on Klipper pause_resume (optional include)
-  k1max/                     for review, not deployed with config/*.cfg: cleaned factory printer.cfg ([firmware_retraction]) and gcode_macro.cfg (no box calls, no screen-only macros; M141/M191 -> exhaust fan), marlin_compat.cfg (optional M205/M900), quiet_mode.cfg (stealthChop only; never change motor currents)
+  k1max/                     for review, not deployed with config/*.cfg: cleaned factory printer.cfg ([firmware_retraction]) and gcode_macro.cfg (no box calls, no screen-only macros; M141/M191 -> exhaust fan), marlin_compat.cfg (optional M205/M900), quiet_mode.cfg (stealthChop + limits x0.65 via SET_VELOCITY_LIMIT/M204 wrappers; save QUIET_MODE.req_* not toolhead values; never change motor currents)
   test_extrusion.cfg
 tests/                     pytest; serial is stubbed; frames replayed from dumps/
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor

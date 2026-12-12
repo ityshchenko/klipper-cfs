@@ -13,7 +13,9 @@ deploy. The differences and the deploy steps are in `docs/printer-override.md`,
   `END_PRINT_POINT_WITHOUT_LIFTING`.
 - `marlin_compat.cfg` (optional): `M205` (jerk → square corner velocity) and `M900` (linear advance →
   pressure advance) for a Marlin-flavor slicer profile. Not needed with Orca's Klipper flavor.
-- `quiet_mode.cfg`: `QUIET_MODE ENABLE=1|0`, X/Y TMC2209 in stealthChop. No current or speed change.
+- `quiet_mode.cfg`: `QUIET_MODE ENABLE=1|0`, X/Y TMC2209 in stealthChop and the motion limits
+  (velocity, accel, accel_to_decel, square corner velocity) at 0.65 of the requested ones, also for
+  later `SET_VELOCITY_LIMIT` / `M204`. No motor current change.
 - Slicer settings: `docs/orca-slicer.md`. `PAUSE` / `RESUME` / `CANCEL_PRINT` are in `../print_control.cfg`.
 - Keep `printer_params.cfg` included: `SET_VELOCITY_LIMIT` needs its `[custom_macro]`.
 

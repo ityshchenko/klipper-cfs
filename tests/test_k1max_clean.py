@@ -166,7 +166,13 @@ def _status(**extra):
             }
         }
     }
-    status["toolhead"] = {"max_accel": 5000.0, "homed_axes": "xyz"}
+    status["toolhead"] = {
+        "homed_axes": "xyz",
+        "max_velocity": 800.0,
+        "max_accel": 5000.0,
+        "max_accel_to_decel": 2500.0,
+        "square_corner_velocity": 5.0,
+    }
     status.update(extra)
     return status
 
@@ -265,27 +271,123 @@ def test_m191_waits_when_enabled(runner):
         ("M900 L0", []),
     ],
 )
-def test_marlin_compat(runner, line, expected):
+def test_marlin_compat(line, expected):
+    # Without quiet_mode.cfg: SET_VELOCITY_LIMIT is Klipper's own.
+    runner = MacroRunner(
+        CfsConnection(DummyConfig()),
+        status=_status(),
+        extra_paths=[MACROS_CFG, MARLIN_CFG],
+    )
     runner.run(line)
     assert runner.other == expected
 
 
-def test_quiet_mode_writes_only_the_chopper_mode(runner):
+def _limits(velocity, accel, a2d, scv):
+    return (
+        "SET_VELOCITY_LIMIT_BASE VELOCITY=%s ACCEL=%s ACCEL_TO_DECEL=%s SQUARE_CORNER_VELOCITY=%s"
+        % (velocity, accel, a2d, scv)
+    )
+
+
+def test_quiet_mode_scales_the_limits_and_sets_stealthchop(runner):
     runner.run("QUIET_MODE ENABLE=1")
-    assert runner.variables["QUIET_MODE"]["enabled"] == 1
+    q = runner.variables["QUIET_MODE"]
+    assert (q["enabled"], q["limits_active"]) == (1, 1)
+    assert (q["req_velocity"], q["req_accel"]) == (800.0, 5000.0)
     assert runner.other == [
+        _limits(520.0, 3250.0, 1625.0, 3.25),
         "M400",
         "SET_TMC_FIELD STEPPER=stepper_x FIELD=en_spreadcycle VALUE=0",
         "SET_TMC_FIELD STEPPER=stepper_y FIELD=en_spreadcycle VALUE=0",
     ]
+
+
+def test_quiet_mode_off_restores_the_requested_limits(runner):
+    runner.run("QUIET_MODE ENABLE=1")
+    # The slicer changes accel and corner velocity during the print.
+    runner.run("SET_VELOCITY_LIMIT ACCEL=8000 SQUARE_CORNER_VELOCITY=20")
     runner.other.clear()
     runner.run("QUIET_MODE ENABLE=0")
-    assert runner.variables["QUIET_MODE"]["enabled"] == 0
+    assert runner.variables["QUIET_MODE"]["limits_active"] == 0
     assert runner.other == [
+        _limits(800.0, 8000.0, 2500.0, 20.0),
         "M400",
         "SET_TMC_FIELD STEPPER=stepper_x FIELD=en_spreadcycle VALUE=1",
         "SET_TMC_FIELD STEPPER=stepper_y FIELD=en_spreadcycle VALUE=1",
     ]
+
+
+def test_quiet_mode_twice_does_not_scale_twice(runner):
+    runner.run("QUIET_MODE ENABLE=1")
+    runner.extra_status["toolhead"].update(max_velocity=520.0, max_accel=3250.0)
+    runner.other.clear()
+    runner.run("QUIET_MODE ENABLE=1")
+    assert runner.other[0] == _limits(520.0, 3250.0, 1625.0, 3.25)
+
+
+def test_quiet_mode_off_when_off_leaves_the_limits(runner):
+    runner.run("QUIET_MODE ENABLE=0")
+    assert not any(line.startswith("SET_VELOCITY_LIMIT") for line in runner.other)
+
+
+@pytest.mark.parametrize(
+    "line, quiet, expected",
+    [
+        # Orca's Klipper flavor, every feature change.
+        (
+            "SET_VELOCITY_LIMIT ACCEL=8000 ACCEL_TO_DECEL=4000",
+            True,
+            "SET_VELOCITY_LIMIT_BASE ACCEL=5200.0 ACCEL_TO_DECEL=2600.0",
+        ),
+        (
+            "SET_VELOCITY_LIMIT SQUARE_CORNER_VELOCITY=20",
+            True,
+            "SET_VELOCITY_LIMIT_BASE SQUARE_CORNER_VELOCITY=13.0",
+        ),
+        # Newer Orca adds MINIMUM_CRUISE_RATIO: passed through, not scaled.
+        (
+            "SET_VELOCITY_LIMIT ACCEL=8000 MINIMUM_CRUISE_RATIO=0.5",
+            True,
+            "SET_VELOCITY_LIMIT_BASE ACCEL=5200.0 MINIMUM_CRUISE_RATIO=0.5",
+        ),
+        ("M204 S8000", True, "SET_VELOCITY_LIMIT_BASE ACCEL=5200.0"),
+        ("M204 P6000 T8000", True, "SET_VELOCITY_LIMIT_BASE ACCEL=3900.0"),
+        ("M204 T8000", True, "SET_VELOCITY_LIMIT_BASE ACCEL=5200.0"),
+        (
+            "SET_VELOCITY_LIMIT ACCEL=8000",
+            False,
+            "SET_VELOCITY_LIMIT_BASE ACCEL=8000.0",
+        ),
+        ("M204 S8000", False, "SET_VELOCITY_LIMIT_BASE ACCEL=8000.0"),
+        # No parameter: Klipper reports the limits.
+        ("SET_VELOCITY_LIMIT", True, "SET_VELOCITY_LIMIT_BASE"),
+    ],
+)
+def test_limits_requested_later_are_scaled(runner, line, quiet, expected):
+    if quiet:
+        runner.run("QUIET_MODE ENABLE=1")
+    runner.other.clear()
+    runner.run(line)
+    assert runner.other == [expected]
+
+
+def test_requested_values_are_kept_while_quiet(runner):
+    runner.run("QUIET_MODE ENABLE=1")
+    runner.run("M204 S8000")
+    assert runner.variables["QUIET_MODE"]["req_accel"] == 8000.0
+
+
+def test_quiet_mode_from_startup(runner):
+    runner.variables["QUIET_MODE"]["enabled"] = 1
+    runner.run_delayed("_QUIET_MODE_INIT")
+    assert runner.variables["QUIET_MODE"]["limits_active"] == 1
+    assert runner.other[0] == _limits(520.0, 3250.0, 1625.0, 3.25)
+
+
+def test_quiet_mode_changes_no_motor_current(runner):
+    runner.run("QUIET_MODE ENABLE=1")
+    runner.run("QUIET_MODE ENABLE=0")
+    assert not any("CURRENT" in line for line in runner.other)
 
 
 def _start_print(runner):
@@ -298,6 +400,8 @@ def test_start_print_applies_quiet_mode_after_homing(runner):
     runner.variables["QUIET_MODE"]["enabled"] = 1
     lines = _start_print(runner)
     quiet = lines.index("SET_TMC_FIELD STEPPER=stepper_x FIELD=en_spreadcycle VALUE=0")
+    # Homing does not change the limits: START_PRINT applies the drivers only.
+    assert not any(line.startswith("SET_VELOCITY_LIMIT") for line in lines)
     assert lines.index("G28") < quiet < lines.index("M190 S60.0")
 
 

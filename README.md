@@ -181,7 +181,7 @@ the sensor section changes or disables it. See `docs/mainsail-humidity.md`.
   files in `config/k1max/` drop the macros only the screen calls.
 - **OrcaSlicer:** use the Klipper G-code flavor; chamber temperature drives the exhaust fan through
   `M141` / `M191`. Settings and the optional Marlin macros (`M205`, `M900`): `docs/orca-slicer.md`.
-  Quiet mode (stealthChop on X/Y, no current change): `config/k1max/quiet_mode.cfg`.
+  Quiet mode (stealthChop on X/Y, motion limits at 0.65, no current change): `config/k1max/quiet_mode.cfg`.
 - Every command and macro starts with `CFS_` (internal ones with `_CFS_`), except the slicer hooks
   `START_PRINT` / `END_PRINT` (`config/start_print.cfg`) and `T0`..`T3` (`config/cfs_tools.cfg`).
   Both files are optional includes in `cfs_active.cfg`. `tests/test_names.py` checks this.

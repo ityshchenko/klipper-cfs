@@ -544,7 +544,10 @@ def test_cut_released_at_precut_is_one_stroke(conn):
     r = _cut_runner(conn, ["RELEASED"])
     r.run("CFS_CUT_FILAMENT")
     assert r.other.count("G1 Y306.0 F7000.0") == 1
-    assert r.other.index("G4 P300") > r.other.index("G1 Y306.0 F7000.0")
+    dwell = r.other.index("G4 P300")
+    assert dwell > r.other.index("G1 Y306.0 F7000.0")
+    # [logic] G4 alone does not wait (toolhead.dwell); M400 after it does.
+    assert r.other[dwell + 1] == "M400"
     assert "CFS_CUT_FILAMENT: 1 stroke(s), cfs_cut RELEASED at PRECUT." in r.messages
     assert r.other[-1] == "SET_VELOCITY_LIMIT ACCEL=5000.0"
 
@@ -641,7 +644,7 @@ def test_cut_stage_waits_after_the_retract(conn):
     st.update(change_stage="cut", change_spool=2, active_spool=4, cut_verified=True)
     r.run("_CFS_CHANGE_STEP")
     retract = r.other.index("G1 E-20.0 F360.0")
-    assert r.other[retract + 1 : retract + 4] == ["G90", "M400", "G4 P300"]
+    assert r.other[retract + 1 : retract + 5] == ["G90", "M400", "G4 P300", "M400"]
 
 
 # --- EXTRUDE_ERR8 with a late sensor, and the rewind fallbacks -------------

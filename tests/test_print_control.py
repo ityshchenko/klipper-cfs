@@ -312,3 +312,13 @@ def test_cutter_check_failure_in_a_print_pauses_without_raising(conn):
     assert st["cut_verified"] is False and st["error"] == "cutter_check"
     assert "PAUSE_BASE" in r.other
     assert [m for m in r.messages if m.startswith("!! CFS_CHECK_CUTTER")]
+
+
+def test_cutter_check_reads_the_switch_after_a_real_wait(conn):
+    # [logic] G4 only moves the planned print time (toolhead.dwell on the
+    # printer); the finish must render after G4 and M400, at CUT.
+    r = _runner(conn)
+    r.extra_status["gcode_button cfs_cut"] = {"state": "PRESSED"}
+    r.run("CFS_CHECK_CUTTER")
+    cut = r.other.index("G1 Y306.0 F7000.0")
+    assert r.other[cut + 1 : cut + 4] == ["M400", "G4 P300", "M400"]

@@ -59,6 +59,7 @@ def test_next_heartbeat_after_readdress_is_answered(conn):
     conn._serial = CaptureSerial(conn, A2_MISS + READDRESS + A2_OK)
     conn._presence_next = float("inf")  # no presence read in this test
     conn._wheel_next = float("inf")
+    conn._rfid_next = float("inf")
     conn._box_info_next = float("inf")  # nor a box info read
     conn._heartbeat(0.0)
     conn._heartbeat(4.0)
@@ -72,6 +73,7 @@ def test_addressed_box_gets_no_broadcast(conn):
     conn._serial = CaptureSerial(conn, A2_OK)
     conn._presence_next = float("inf")
     conn._wheel_next = float("inf")
+    conn._rfid_next = float("inf")
     conn._box_info_next = float("inf")
     conn._heartbeat(0.0)
     assert conn._serial.writes == [hexb(A2_OK[0][0])]
@@ -210,6 +212,7 @@ def test_state_01_after_cfs_only_power_loss_is_reported_once(conn, caplog):
     conn._serial = CaptureSerial(conn, A2_MISS + READDRESS_STATE_01 + A2_OK_STATE_01)
     conn._presence_next = float("inf")
     conn._wheel_next = float("inf")
+    conn._rfid_next = float("inf")
     conn._box_info_next = float("inf")
     conn._heartbeat(0.0)
     conn._heartbeat(4.0)
@@ -225,6 +228,7 @@ def test_state_back_to_00_is_logged(conn, caplog):
     conn._serial = CaptureSerial(conn, A2_OK_STATE_01 + A2_OK)
     conn._presence_next = float("inf")
     conn._wheel_next = float("inf")
+    conn._rfid_next = float("inf")
     conn._box_info_next = float("inf")
     conn._heartbeat(0.0)
     conn._heartbeat(4.0)

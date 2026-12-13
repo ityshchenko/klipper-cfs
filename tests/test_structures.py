@@ -40,6 +40,10 @@ class DummyGcode:
     def __init__(self):
         self.commands = {}
         self.mux = {}
+        self.messages = []
+
+    def respond_info(self, msg):
+        self.messages.append(msg)
 
     def register_command(self, name, fn, desc=None):
         self.commands[name] = (fn, desc)

@@ -4,6 +4,7 @@ This module intentionally implements only RS485 protocol operations for CFS.
 It does not invoke nozzle-cleaning, movement, or heater actions.
 """
 
+import json
 import logging
 import math
 import os
@@ -171,6 +172,79 @@ def parse_box_info(status, data):
         "flags": data[2],
         "error_flag": bool(data[3] & 0x04),
     }
+
+
+# --- spool tags (RFID/NFC) -----------------------------------------------
+# [log] bench 2026-12-13 (dumps/capture-2026-12-13-bench-rfid/): request
+# 02 <slot mask>; the reply is ASCII "<A-D>:<text>;" per slot in the mask.
+# <text> is "unknown" before the box has scanned, "none" with no filament,
+# "busy" while it reads (during the self-load after insertion), then the tag.
+RFID_SLOT_STATES = ("none", "unknown", "busy")
+
+
+def parse_rfid_reply(data):
+    """fn 0x02 reply data -> {slot 1-4: text}."""
+    slots = {}
+    for part in bytes(data).decode("ascii", "replace").split(";"):
+        if len(part) >= 2 and part[1] == ":" and "A" <= part[0] <= "D":
+            slots[ord(part[0]) - 64] = part[2:]
+    return slots
+
+
+def parse_tag(text):
+    """Creality spool tag text (40 characters, decrypted by the box) -> dict.
+
+    [log] one tag (bench 2026-12-13): AB1240000A21000030FFFF000082874308000000.
+    [inf] field widths from the community tag tools: date 5, vendor 4, batch 2,
+    "1" + material id 5 (the ids of material_database.json), "0" + RGB 6,
+    length in m 4 (0082 = 250 g, 0330 = 1 kg), serial 6, reserve 6. Returns
+    None for any other text.
+    """
+    if len(text) != 40 or not text.isalnum():
+        return None
+    try:
+        length = int(text[24:28], 10)
+        int(text[18:24], 16)
+    except ValueError:
+        return None
+    return {
+        "date": text[0:5],
+        "vendor": text[5:9],
+        "batch": text[9:11],
+        "material_id": text[12:17],
+        "color": "#" + text[18:24].upper(),
+        "length_m": length,
+        "serial": text[28:34],
+    }
+
+
+def load_material_table(path):
+    """material_database.json (Creality, on the printer) -> {id: info}.
+
+    Keeps only the fields the driver uses, so the parsed JSON (about 400 KB of
+    text) is freed after loading.
+    """
+    with open(path) as f:
+        data = json.load(f)
+    table = {}
+    for item in data.get("result", {}).get("list", []):
+        base = item.get("base") or {}
+        mid = base.get("id")
+        if not mid:
+            continue
+        try:
+            density = float(base.get("density") or 0.0)
+        except (TypeError, ValueError):
+            density = 0.0
+        table[str(mid)] = {
+            "brand": str(base.get("brand", "")),
+            "name": str(base.get("name", "")),
+            "type": str(base.get("meterialType", "")),
+            "density": density,
+            "min_temp": base.get("minTemp"),
+            "max_temp": base.get("maxTemp"),
+        }
+    return table
 
 
 class CfsBoxTemperature:
@@ -674,9 +748,6 @@ class CfsConnection:
         self.default_addr = config.getint(
             "default_addr", default=0x01, minval=0x01, maxval=0xFF
         )
-        self.rfid_read_fn = config.getint(
-            "rfid_read_fn", default=0x02, minval=0, maxval=0xFF
-        )
         self.rfid_write_fn = config.getint(
             "rfid_write_fn", default=0x02, minval=0, maxval=0xFF
         )
@@ -814,6 +885,31 @@ class CfsConnection:
         self._usage_mm = [0.0, 0.0, 0.0, 0.0]
         self._usage_unassigned_mm = 0.0
         self._usage_status = {}
+        # Spool tags: read every rfid_interval seconds from the heartbeat (one
+        # 02 0f frame); 0 disables it. Names, temperatures and density come from
+        # the printer's material database. Remaining length is kept by the host
+        # per tag in spool_file (the tags are not written).
+        self.rfid_fn = config.getint("rfid_fn", default=0x02, minval=0, maxval=0xFF)
+        self.remain_fn = config.getint("remain_fn", default=0x03, minval=0, maxval=0xFF)
+        self.rfid_interval = config.getfloat("rfid_interval", default=10.0, minval=0.0)
+        self._rfid_next = 0.0
+        self.material_database = config.get(
+            "material_database",
+            default="/usr/data/creality/userdata/box/material_database.json",
+        )
+        self._materials = None
+        self.spool_file = config.get("spool_file", default=self._default_spool_file())
+        self.spool_save_interval = config.getfloat(
+            "spool_save_interval", default=300.0, minval=0.0
+        )
+        self._spool_save_next = 0.0
+        self._spools = self._load_spools()
+        self._spools_dirty = False
+        self._rfid_text = [""] * 4
+        self._tags = [None] * 4
+        self._box_remain = [None] * 4
+        self._rfid_status = {}
+        self._update_rfid_status()
         self._update_usage_status()
         pheaters = self.printer.load_object(config, "heaters")
         pheaters.add_sensor_factory(
@@ -955,6 +1051,9 @@ class CfsConnection:
         )
         self.gcode.register_command(
             "CFS_USAGE", self.cmd_CFS_USAGE, desc=self.cmd_CFS_USAGE_help
+        )
+        self.gcode.register_command(
+            "CFS_SPOOL_SET", self.cmd_CFS_SPOOL_SET, desc=self.cmd_CFS_SPOOL_SET_help
         )
         self.gcode.register_command(
             "CFS_USAGE_RESET",
@@ -1231,6 +1330,7 @@ class CfsConnection:
             )
 
     def _on_disconnect(self):
+        self._save_spools()
         self._closing = True
         self._disconnect()
         self.debug_dump.close()
@@ -1395,6 +1495,8 @@ class CfsConnection:
                 self._maybe_refresh_presence()
                 self._maybe_refresh_box_info()
                 self._maybe_refresh_wheel()
+                self._maybe_refresh_rfid()
+                self._maybe_save_spools()
             else:
                 self._heartbeat_misses += 1
                 logging.warning(
@@ -1589,9 +1691,15 @@ class CfsConnection:
             )
         return values
 
+    def _slot_density(self, slot):
+        info = self._slot_material(slot)
+        if info and info["density"] > 0.0:
+            return info["density"]
+        return self.filament_density[slot - 1]
+
     def _grams(self, mm, slot):
         radius = self.filament_diameter / 2.0
-        return mm * math.pi * radius * radius * self.filament_density[slot - 1] / 1000.0
+        return mm * math.pi * radius * radius * self._slot_density(slot) / 1000.0
 
     def _update_usage_status(self):
         used = [round(v, 1) for v in self._usage_mm]
@@ -1617,6 +1725,7 @@ class CfsConnection:
             if mm:
                 if self._wheel_slot:
                     self._usage_mm[self._wheel_slot - 1] += mm
+                    self._spool_use(self._wheel_slot, mm)
                 else:
                     self._usage_unassigned_mm += mm
         self._wheel_raw = value
@@ -1683,7 +1792,7 @@ class CfsConnection:
                         index + 1,
                         mm,
                         self._grams(mm, index + 1),
-                        self.filament_density[index],
+                        self._slot_density(index + 1),
                     )
                 )
         text = "; ".join(parts) or "nothing moved"
@@ -1711,6 +1820,7 @@ class CfsConnection:
         text = "cfs usage: " + self._usage_text()
         logging.info(text)
         gcmd.respond_info(text)
+        self._save_spools()
 
     cmd_CFS_USAGE_RESET_help = (
         "Zero the per-slot filament usage (START_PRINT calls it). Reads the "
@@ -1739,6 +1849,235 @@ class CfsConnection:
         self.filament_density[spool - 1] = density
         self._update_usage_status()
         gcmd.respond_info("cfs: slot %d density %.3f g/cm3" % (spool, density))
+
+    # --- spool tags and remaining filament --------------------------------
+
+    def _default_spool_file(self):
+        get_args = getattr(self.printer, "get_start_args", None)
+        config_file = get_args().get("config_file") if get_args else None
+        if not config_file:
+            return ""
+        return os.path.join(os.path.dirname(config_file), "cfs_spools.json")
+
+    def _load_spools(self):
+        if not self.spool_file or not os.path.exists(self.spool_file):
+            return {}
+        try:
+            with open(self.spool_file) as f:
+                data = json.load(f)
+            spools = data.get("spools", {})
+            return spools if isinstance(spools, dict) else {}
+        except (OSError, ValueError) as e:
+            logging.warning("cfs: cannot read %s: %s", self.spool_file, e)
+            return {}
+
+    def _save_spools(self):
+        if not self._spools_dirty or not self.spool_file:
+            return
+        tmp = self.spool_file + ".tmp"
+        try:
+            with open(tmp, "w") as f:
+                json.dump({"version": 1, "spools": self._spools}, f, indent=1)
+            os.replace(tmp, self.spool_file)
+            self._spools_dirty = False
+        except OSError as e:
+            logging.warning("cfs: cannot write %s: %s", self.spool_file, e)
+
+    def _maybe_save_spools(self):
+        now = self.reactor.monotonic()
+        if self.spool_save_interval <= 0.0 or now < self._spool_save_next:
+            return
+        self._spool_save_next = now + self.spool_save_interval
+        self._save_spools()
+
+    def _get_materials(self):
+        if self._materials is None:
+            self._materials = {}
+            if self.material_database and os.path.exists(self.material_database):
+                try:
+                    self._materials = load_material_table(self.material_database)
+                except (OSError, ValueError) as e:
+                    logging.warning(
+                        "cfs: cannot read %s: %s", self.material_database, e
+                    )
+        return self._materials
+
+    def _slot_material(self, slot):
+        tag = self._tags[slot - 1]
+        if tag is None:
+            return None
+        return self._get_materials().get(tag["material_id"])
+
+    def _spool_entry(self, slot):
+        # One entry per tag text: the same tag on a new spool needs CFS_SPOOL_SET.
+        if self._tags[slot - 1] is None:
+            return None
+        return self._spools.get(self._rfid_text[slot - 1])
+
+    def _spool_use(self, slot, mm):
+        entry = self._spool_entry(slot)
+        if entry is not None:
+            entry["used_m"] = round(entry.get("used_m", 0.0) + mm / 1000.0, 4)
+            self._spools_dirty = True
+            self._update_rfid_status()
+
+    def _remaining_m(self, slot):
+        entry = self._spool_entry(slot)
+        if entry is None:
+            return None
+        return entry.get("length_m", 0) - entry.get("used_m", 0.0)
+
+    def _update_rfid_status(self):
+        names, types, colors, lengths, left, pct, temps = [], [], [], [], [], [], []
+        for slot in range(1, 5):
+            tag = self._tags[slot - 1]
+            info = self._slot_material(slot) if tag else None
+            remaining = self._remaining_m(slot)
+            names.append(
+                (info["name"] if info else "id " + tag["material_id"]) if tag else ""
+            )
+            types.append(info["type"] if info else "")
+            colors.append(tag["color"] if tag else "")
+            lengths.append(tag["length_m"] if tag else None)
+            left.append(None if remaining is None else round(remaining, 2))
+            pct.append(
+                None
+                if remaining is None or not tag["length_m"]
+                else round(100.0 * remaining / tag["length_m"], 1)
+            )
+            temps.append([info["min_temp"], info["max_temp"]] if info else None)
+        self._rfid_status = {
+            "rfid": [
+                "tag" if t is not None else (self._rfid_text[i] or "")
+                for i, t in enumerate(self._tags)
+            ],
+            "rfid_tag": list(self._rfid_text),
+            "spool_material": names,
+            "spool_type": types,
+            "spool_color": colors,
+            "spool_length_m": lengths,
+            "spool_remaining_m": left,
+            "spool_remaining_pct": pct,
+            "spool_temp": temps,
+            "box_remain": list(self._box_remain),
+        }
+
+    def _slot_text(self, slot):
+        tag = self._tags[slot - 1]
+        if tag is None:
+            return "slot %d: %s" % (slot, self._rfid_text[slot - 1] or "not read")
+        info = self._slot_material(slot)
+        name = (
+            "%s %s (%s)" % (info["brand"], info["name"], info["type"])
+            if info
+            else "material id %s" % tag["material_id"]
+        )
+        text = "slot %d: %s %s, %d m on the tag" % (
+            slot,
+            name,
+            tag["color"],
+            tag["length_m"],
+        )
+        remaining = self._remaining_m(slot)
+        if remaining is not None:
+            text += ", %.1f m left" % remaining
+        if info and info["min_temp"] is not None:
+            text += ", %s-%s C" % (info["min_temp"], info["max_temp"])
+        return text
+
+    def _read_rfid(self, mask=0x0F, addr=None):
+        """Read the tag text of the slots in mask; returns the changed slots."""
+        result = self._query_frame(
+            addr or self.default_addr, self.rfid_fn, bytes([mask]), wait=True
+        )
+        parsed = result["parsed"]
+        if parsed["status"] != 0:
+            raise ValueError("rfid reply status %s" % status_name(parsed["status"]))
+        changed = []
+        for slot, text in parse_rfid_reply(parsed["data"]).items():
+            if text == self._rfid_text[slot - 1]:
+                continue
+            self._rfid_text[slot - 1] = text
+            tag = None if text in RFID_SLOT_STATES else parse_tag(text)
+            self._tags[slot - 1] = tag
+            if tag is not None and text not in self._spools:
+                self._spools[text] = {
+                    "material_id": tag["material_id"],
+                    "color": tag["color"],
+                    "length_m": tag["length_m"],
+                    "used_m": 0.0,
+                    "first_seen": int(time.time()),
+                }
+                self._spools_dirty = True
+            changed.append(slot)
+        if changed:
+            try:
+                self._read_box_remain(addr)
+            except Exception as e:
+                logging.warning("cfs: remain read failed: %s", e)
+            self._update_rfid_status()
+            self._update_usage_status()
+        return changed
+
+    def _read_box_remain(self, addr=None):
+        # [log] 03 <mask>: one byte per slot, ff for slots not asked. 0x64 (100)
+        # with no tag, 0x0f after the tag above was read; meaning unknown.
+        result = self._query_frame(
+            addr or self.default_addr, self.remain_fn, b"\x0f", wait=True
+        )
+        data = result["parsed"]["data"]
+        if result["parsed"]["status"] == 0 and len(data) >= 4:
+            self._box_remain = [None if b == 0xFF else b for b in data[:4]]
+
+    def _maybe_refresh_rfid(self):
+        now = self.reactor.monotonic()
+        if self.rfid_interval <= 0.0 or now < self._rfid_next:
+            return
+        self._rfid_next = now + self.rfid_interval
+        try:
+            changed = self._read_rfid()
+        except Exception as e:
+            logging.warning("cfs: rfid read failed: %s", e)
+            return
+        for slot in changed:
+            if self._rfid_text[slot - 1] in ("unknown", "busy"):
+                continue
+            text = "cfs: " + self._slot_text(slot)
+            logging.info(text)
+            try:
+                self.gcode.respond_info(text)
+            except Exception:
+                pass
+
+    cmd_CFS_RFID_READ_help = (
+        "Read the spool tags (fn 0x02) and report material, colour and length "
+        "left. [SPOOL=<1-4>] (default all) [ADDR=<1-255>]"
+    )
+
+    def cmd_CFS_RFID_READ(self, gcmd):
+        self._require_connected(gcmd)
+        spool = gcmd.get_int("SPOOL", 0, minval=0, maxval=4)
+        mask = (1 << (spool - 1)) if spool else 0x0F
+        self._read_rfid(mask, self._gcmd_addr(gcmd))
+        slots = [spool] if spool else [1, 2, 3, 4]
+        gcmd.respond_info("\n".join("cfs " + self._slot_text(s) for s in slots))
+
+    cmd_CFS_SPOOL_SET_help = (
+        "Set the filament left on the tagged spool in a slot, in m (for a new "
+        "spool with a reused tag, or to correct it). SPOOL=<1-4> REMAINING=<m>"
+    )
+
+    def cmd_CFS_SPOOL_SET(self, gcmd):
+        spool = gcmd.get_int("SPOOL", minval=1, maxval=4)
+        remaining = gcmd.get_float("REMAINING", minval=0.0)
+        entry = self._spool_entry(spool)
+        if entry is None:
+            raise gcmd.error("cfs: slot %d has no tag read" % spool)
+        entry["used_m"] = round(entry.get("length_m", 0) - remaining, 4)
+        self._spools_dirty = True
+        self._save_spools()
+        self._update_rfid_status()
+        gcmd.respond_info("cfs " + self._slot_text(spool))
 
     def get_status(self, eventtime=None):
         """Link state and per-spool presence for printer.creality_cfs.*"""
@@ -1797,6 +2136,7 @@ class CfsConnection:
         for index, key in enumerate(_SPOOL_KEYS):
             status[key] = bool(mask & (1 << index)) if mask is not None else None
         status.update(self._usage_status)
+        status.update(self._rfid_status)
         return status
 
     def cmd_CFS_PRESENCE(self, gcmd):
@@ -2247,30 +2587,6 @@ class CfsConnection:
             "data_bytes": list(pdata),
         }
         gcmd.respond_info("cfs_runout=%s" % (status,))
-
-    cmd_CFS_RFID_READ_help = (
-        "Read RFID/NFC label data. Params: SPOOL=<1-4> [ADDR=<1-255>] "
-        "[RAW=0|1]. RAW=0 sends slot-only payload, RAW=1 sends no payload."
-    )
-
-    def cmd_CFS_RFID_READ(self, gcmd):
-        self._require_connected(gcmd)
-        spool = gcmd.get_int("SPOOL", minval=1, maxval=4)
-        addr = self._gcmd_addr(gcmd)
-        raw = gcmd.get_int("RAW", 0, minval=0, maxval=1)
-        payload = b"" if raw else bytes([spool - 1])
-        result = self._query_frame(addr, self.rfid_read_fn, payload, wait=True)
-        pdata = result["parsed"]["data"]
-        rfid = {
-            "raw": _to_hex(result["rx"]),
-            "status_code": result["parsed"]["status"],
-            "fn": result["parsed"]["fn"],
-            "slot": spool,
-            "data_hex": _to_hex(pdata),
-            "data_ascii": "".join(chr(c) if 32 <= c <= 126 else "." for c in pdata),
-            "data_bytes": list(pdata),
-        }
-        gcmd.respond_info("cfs_rfid=%s" % (rfid,))
 
     cmd_CFS_RFID_WRITE_help = (
         "Write RFID/NFC label data. Params: SPOOL=<1-4> DATA_HEX=<hex> "

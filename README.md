@@ -15,6 +15,7 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 | Rewind (`_CFS_REWIND_SPOOL`) | **works for slots 2, 3 and 4; more testing needed.** The box ends the rewind by itself; the stop condition is not known | same capture |
 | Measuring wheel unit and direction | **works; about 0.96 mm per unit from one bench point, may need calibrating** (`docs/measuring-wheel.md`); forward counts down, rewind up; restarts at 0 after a box power-on | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Filament usage per print (`CFS_USAGE`, `printer.creality_cfs.usage_*`) | **replay-tested only**; reads the wheel (`0E`) like stock does while printing. Not yet run on the printer | stock Cube capture 2026-12-08, bench 2026-12-13 |
+| Spool tags (RFID/NFC: `02`, `03`), material lookup, remaining length per tag (`CFS_RFID_READ`, `CFS_SPOOL_SET`) | **reads work on the bench** (Flipper-written tag on slot 1). Not yet run on the printer; tags are not written | `dumps/capture-2026-12-13-bench-rfid/`, `docs/spool-tags.md` |
 | Feed by length (`CFS_FEED LENGTH=`) | **not usable for loading.** From the parked position the box ran 1057 units for a 200-unit request and ignored the stop (bench 2026-12-13) | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
 | Cut with filament, retract, purge at the chute (`CFS_PURGE`) | **works** (PLA and PETG); purge size and timing to tune | `dumps/capture-2026-12-10-cut-purge-change-2-3-4/` |
@@ -135,7 +136,7 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 | `online_check_status` | 0 | Request status byte for A2 (stock uses 00) |
 | `presence_interval` | 30 s | Spool presence refresh (0 = off) |
 | `feed_fn`, `rewind_fn`, `filament_sensor_fn`, `set_box_mode_fn`, `buffer_state_fn`, `set_pre_loading_fn`, `tighten_fn` | 16, 17, 8, 4, 5, 13, 15 | Function codes confirmed by capture |
-| `measuring_wheel_fn`, `conn_motor_fn`, `move_distance_fn`, `rfid_*` | 14, 7, 49, 2 | Unverified, for experiments |
+| `measuring_wheel_fn`, `conn_motor_fn`, `move_distance_fn`, `rfid_write_*` | 14, 7, 49, 2 | Unverified, for experiments |
 
 ## Driver commands
 
@@ -151,6 +152,8 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 | `CFS_DEBUG_DUMP [ENABLE=0/1]`, `CFS_DUMP_MARK TEXT=` | RS485 debug dump: state, on/off at runtime, markers |
 | `CFS_USAGE [SYNC=1]` | Filament taken from each slot since `CFS_USAGE_RESET`, in mm and g (measuring wheel, net of rewinds, purge included). `SYNC=1` reads the wheel first. `_CFS_PRINT_END` (END_PRINT, CANCEL_PRINT) calls it, so the Mainsail console shows it after each print; also in `klippy.log` |
 | `CFS_USAGE_RESET` | Zero the usage (START_PRINT calls it) |
+| `CFS_RFID_READ [SPOOL=]` | Read the spool tags now: material (from the printer's `material_database.json`), colour, length on the tag, metres left. The heartbeat reads them every `rfid_interval` (10 s) and reports new tags in the console |
+| `CFS_SPOOL_SET SPOOL= REMAINING=` | Set the metres left on the tagged spool in a slot (kept in `cfs_spools.json`) |
 | `CFS_SET_DENSITY SPOOL= DENSITY=` | Density in g/cm³ for a slot's weight (config: `filament_density`) |
 | `CFS_BOX_INFO [ADDR=]` | Box temperature (°C), humidity (%RH) and the box's own status from fn `0x0A`. The heartbeat reads it every `box_info_interval` (10 s) |
 | `CFS_ADDRESS [ADDR=]` | Give a box that lost its address (after a power loss) its address again: A1 broadcast, then A0. The heartbeat does this by itself (`auto_address`) |
@@ -266,7 +269,7 @@ Tests replay captured frames through a mock serial port. `tests/macro_runner.py`
 - [ ] Run the filament usage counter during a real print and compare with the slicer's estimate
 - [ ] Rewind stop condition; measuring-wheel handoff
 - [x] Box temperature and humidity (fn `0x0A`, checked against the box screen), as `temperature_sensor cfs_box`
-- [ ] RFID
+- [x] RFID tag read (bench); [ ] tag write; [ ] on the printer; [ ] Spoolman
 - [ ] More than one box
 - [ ] `PAUSE` / `RESUME` / `CANCEL_PRINT` without `BOX_*` calls; pause on runout
 - [ ] Slot 1 hardware repair on the test box

@@ -21,6 +21,7 @@ tests/                     pytest; serial is stubbed; frames replayed from dumps
   macro_runner.py            renders config macros with Jinja2 like Klipper, runs CFS_* on the real driver
   test_memory.py             old vs new split_frames/CRC, bounded rx queue
   test_wheel.py              measuring wheel (0E) reads and per-slot usage (CFS_USAGE)
+  test_rfid.py               spool tags (02/03), material lookup, remaining length per tag
   test_structures.py         Dummy Klipper objects (DummyConfig, DummyPrinter, DummyCmd, ...)
 tools/
   cfs_serial_proxy.py        capture proxy, runs on the printer (stdlib, 3.8)
@@ -31,7 +32,7 @@ tools/
   check_target.py            target-board check (CI); target/k1max-klippy-env.txt = printer packages
   coverage_markdown.py       combined coverage as Markdown for the CI summary and PR comment
 dumps/<date>-<topic>/      captures, decoded frames, klippy windows, README with labelled findings
-docs/                      OrcaSlicer settings (orca-slicer.md), measuring wheel and usage (measuring-wheel.md), reverse engineering, test procedures, printer override and revert, ERR8 review, Mainsail humidity alias
+docs/                      OrcaSlicer settings (orca-slicer.md), measuring wheel and usage (measuring-wheel.md), spool tags (spool-tags.md), reverse engineering, test procedures, printer override and revert, ERR8 review, Mainsail humidity alias
 .claude/skills/            klipper-compat, cfs-hardware-debug
 .github/                   CI and test-report workflows, Dependabot, issue forms (search first; steps + klippy.log required)
 tox.ini                    environments: lint (ruff check), py38, py311..py315, target (printer pins), coverage
@@ -156,6 +157,7 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 - The sub 05 feed counter is the measuring wheel reading (cumulative, not reset per feed). Compare deltas. `0E 01` reads the same value without a feed (stock reads it about every 24 s while printing). One wheel for all slots, forward counts **down**, rewind up, 0 after a box power-on. The driver turns it into per-slot usage (`CFS_USAGE`, `CFS_USAGE_RESET`, `printer.creality_cfs.usage_*`): it reads `0E` every `wheel_interval`, before a slot switch (feed, rewind, PRINT mode) and after a rewind, only once it has a baseline.
 - `08` needs a bank byte: `08 00` material presence, `08 01` connections. With no data it replies PARAMS_ERR.
 - `0x0A` (no data) replies 4 bytes: byte 0 box temperature °C, byte 1 humidity %RH (matched against the box screen, 2026-12-12), byte 3 bit `04` = error; its reply status is the box's latched error. Status `30` replies carry other data. The driver reads it from the heartbeat (`box_info_interval`, `CFS_BOX_INFO`) and feeds `[temperature_sensor cfs_box]` (`sensor_type: creality_cfs`). **Temporary:** it also registers `sht3x cfs_box` (temperature + humidity) only so Mainsail shows the humidity; not a real SHT3x, read `box_humidity` in macros (`docs/mainsail-humidity.md`).
+- Spool tags: `02 <slot mask>` replies ASCII `<A-D>:<text>;` per slot: `unknown` (not scanned), `none`, `busy` (reading during the self-load after insertion), or the 40-character tag (material ID, colour, length in m, serial; `parse_tag`). `03 <mask>` replies one byte per slot, meaning open. The driver never writes tags; remaining length is kept per tag in `cfs_spools.json` (`docs/spool-tags.md`).
 - `0x04` is box mode (`00 01` IDLE, `<mask> 00` PRINT), `0x05` is buffer state, `0x0F` is tighten, `0x0D` is pre-loading. The old readings (`0x03`, `0x0F` buffer, `0x40`) were wrong. See `docs/comparison-k1c-cfs-klipper.md`.
 - `A0`-`A3` requests use status `00`, not `FF`.
 - Addressing: A1 to `FE` with data `fe fe` is answered only by an unaddressed box, from `FE`, with `01 <state>` + 12-byte UID. A0 to `FE` with `<addr>` + UID assigns the address; the reply comes from `<addr>`, up to 3 copies. A2 and A3 replies carry the same `01 <state>` + UID.

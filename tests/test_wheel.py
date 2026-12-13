@@ -48,6 +48,7 @@ def conn():
     c = CfsConnection(DummyConfig())
     c._connected = True
     c._presence_next = float("inf")
+    c._rfid_next = float("inf")
     c.box_info_interval = 0.0
     return c
 

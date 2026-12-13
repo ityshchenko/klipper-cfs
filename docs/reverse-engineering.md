@@ -122,6 +122,8 @@ Float replies to sub 05 (BE float32): `c3fa3c4a` (-500.47), `c44622d6` (792.7), 
 - [log] Inserting filament starts a self-load of about 1275 units and back to where the connections bank clears. From that parked position a host feed is answered only after 4.4 s and ignores an early stop (1057 units for a 200 request).
 - The driver uses this for `CFS_USAGE` (net mm per slot, g from `filament_density`).
 
+**Spool tags** (`dumps/capture-2026-12-13-bench-rfid/`): `02 <slot mask>` answers `<A-D>:<text>;` per slot, `03 <mask>` one byte per slot. Details, the tag layout and labels in `docs/spool-tags.md`.
+
 Not in this capture: any cut command, any runout event, any explicit active-spool query. Cutting appears to be printer-side: `box.cfg` has `cut_pos_x/y` and `CutSensor`/`cut_hall` in the module, so the toolhead moves onto the cutter.
 
 Gap: the capture has no labels. Each operation needs its own labelled capture, to confirm the meanings above.

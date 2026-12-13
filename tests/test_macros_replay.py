@@ -297,9 +297,8 @@ def test_cutter_check_failure_still_returns_head_and_accel(conn):
     )
     st = r.variables["CFS_STATE"]
     st.update(cut_pressed=0, cut_saved_accel=5000.0)
-    r.scheduled["_CFS_CUTTER_CHECK_FINISH"] = 0.1
     with pytest.raises(MacroError, match="NOT pressed"):
-        r.run_delayed("_CFS_CUTTER_CHECK_FINISH")
+        r.run("_CFS_CUTTER_CHECK_FINISH")
     assert "G1 Y230.0 F12000.0" in r.other
     assert "SET_VELOCITY_LIMIT ACCEL=5000.0" in r.other
     assert st["cut_verified"] is False

@@ -285,3 +285,30 @@ def test_change_abort_forgets_the_failed_change(conn):
     st["change_failed"] = 3
     r.run("CFS_CHANGE_ABORT")
     assert st["change_failed"] == 0
+
+
+def test_cutter_check_finishes_inside_the_command(conn):
+    # [logic] The finish used to be a delayed_gcode, so a print file went on with
+    # the head at CUT. It now runs in CFS_CHECK_CUTTER and reads the button object.
+    r = _runner(conn)
+    r.extra_status["gcode_button cfs_cut"] = {"state": "PRESSED"}
+    r.run("CFS_CHECK_CUTTER")
+    st = r.variables["CFS_STATE"]
+    assert st["cut_verified"] is True
+    assert "_CFS_CUTTER_CHECK_FINISH" not in r.scheduled
+    assert r.other[-3:] == [
+        "G1 Y230.0 F12000.0",
+        "M400",
+        "SET_VELOCITY_LIMIT ACCEL=5000.0",
+    ]
+    assert "Cutter OK for this boot" in r.messages[-1]
+
+
+def test_cutter_check_failure_in_a_print_pauses_without_raising(conn):
+    # [logic] An error would end the print (heaters on); pause and report instead.
+    r = _runner(conn)
+    r.run("CFS_CHECK_CUTTER")
+    st = r.variables["CFS_STATE"]
+    assert st["cut_verified"] is False and st["error"] == "cutter_check"
+    assert "PAUSE_BASE" in r.other
+    assert [m for m in r.messages if m.startswith("!! CFS_CHECK_CUTTER")]

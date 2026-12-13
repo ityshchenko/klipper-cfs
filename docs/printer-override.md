@@ -236,6 +236,10 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 
 - Capture mode is **off**: `serial:` is the by-id path again, the proxy is stopped, and
   `/usr/data/cfs-capture/` holds only `cfs_serial_proxy.py`. The captures are in `dumps/`.
+- Deployed (2026-12-13 05:04): the driver, `cfs_macros.cfg`, `print_control.cfg` and
+  `cfs_tools.cfg` from `a27a031` (the tool change blocks the print). Backup
+  `backup-pre-blocking-change-20261213_050338`. Checked on the printer: with the nozzle at 43 °C
+  `CFS_CHANGE_SPOOL SPOOL=2` refused in `_CFS_CHANGE_SETUP` and nothing moved.
 - Deployed (2026-12-13 04:10): the driver from `63f05b4` and `cfs_macros.cfg` from `bf01e36`
   (`CFS_RFID_SCAN`, `scan_on_start` off). The other configs are from `1d41d95`. Backups:
   `backup-pre-deploy-20261213_033726` (before the tags work) and `backup-pre-scan-*` (before this

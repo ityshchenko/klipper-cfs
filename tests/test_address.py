@@ -234,3 +234,44 @@ def test_state_back_to_00_is_logged(conn, caplog):
     conn._heartbeat(4.0)
     assert conn.get_status()["box_state"] == 0
     assert "box state back to 00" in caplog.text
+
+
+def test_heartbeat_in_state_01_sends_only_a2(conn):
+    # [dump] A2 answered with 01 01 (2026-12-10 17:36 and 2026-12-13 03:42 on the
+    # printer); every read is due, but none is sent.
+    conn._box_state = 1
+    conn._serial = CaptureSerial(conn, A2_OK_STATE_01 + A2_OK_STATE_01)
+    conn._heartbeat(0.0)
+    conn._heartbeat(4.0)
+    assert conn._serial.done()
+    assert conn.get_status()["heartbeat_misses"] == 0
+
+
+def test_function_request_in_state_01_fails_at_once_with_the_reason(conn):
+    # [logic] no frame written, no timeout wait.
+    conn._box_state = 1
+    conn._serial = CaptureSerial(conn, [])
+    cmd = DummyCmd({})
+    with pytest.raises(Exception, match="state 01.*Power off the printer and the CFS"):
+        conn.cmd_CFS_BOX_INFO(cmd)
+    assert conn._serial.writes == []
+
+
+def test_state_messages_go_to_the_console_and_reads_resume(conn):
+    # [dump] 01 01 then 01 00 in the A2 replies.
+    conn._presence_next = conn._box_info_next = float("inf")
+    conn._wheel_next = conn._rfid_next = float("inf")
+    conn._serial = CaptureSerial(conn, A2_OK_STATE_01)
+    conn._heartbeat(0.0)
+    assert any("state 01" in m for m in conn.gcode.messages)
+    conn._serial = CaptureSerial(conn, A2_OK)
+    conn._heartbeat(4.0)
+    assert any(m.startswith("cfs: box state back to 00") for m in conn.gcode.messages)
+    # The same tick reads presence, box info, the wheel and the tags.
+    sent = [w.hex() for w in conn._serial.writes]
+    assert sent[1:] == [
+        "f70104ff0800db",
+        "f70103ff0a5c",
+        "f70104ff0e01a2",
+        "f70104ff020f74",
+    ]

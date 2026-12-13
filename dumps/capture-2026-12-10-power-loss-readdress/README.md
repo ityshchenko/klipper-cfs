@@ -61,10 +61,16 @@ Labels: [log] = seen in the capture; [user] = observed at the printer; [inf] = i
    now keeps such chunks. Two days later the printer held exactly 8 `.gz` chunks
    (2026-12-10_18 to 2026-12-12_12), and the 2026-12-10_12 chunk had been removed in order.
 
+## Later
+
+- 2026-12-13 03:42 [log] (driver dump on the printer): the box, moved from a bench session, was
+  plugged into the running printer. The heartbeat re-addressed it (A1/A0) and A2 then answered
+  `01 01`; no function request was answered. [user] The box screen showed "No. 0".
+- The driver now reports state `01` in the console, sends only A2 while it lasts, fails other
+  requests at once with the reason, and reads everything again when the state returns to `00`.
+
 ## Open
 
-- Report state `01` in `printer.creality_cfs` and warn once in `klippy.log`. While the box is in it,
-  every command times out, and the user sees only "cfs response timeout".
 - Raise `address_timeout` to 2.0 s (finding 1).
 - Find what raises and clears state `01`: CFS-only power loss with an empty path, and whether the
   stock host clears it (its startup capture shows `01 00`).

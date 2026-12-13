@@ -1283,6 +1283,10 @@ class CfsConnection:
         }
 
     def _query_frame(self, addr, fn, data=b"", wait=True, timeout=None, status=0xFF):
+        if self._box_state and not 0xA0 <= fn <= 0xA3:
+            # [log] 2026-12-10 17:36-23:27: 0 of 335 function requests answered
+            # in state 01. Fail at once with the reason, not after a timeout.
+            raise self.printer.command_error(self._box_state_msg())
         self._acquire_bus()
         try:
             self._clear_rx_queue()
@@ -1378,20 +1382,35 @@ class CfsConnection:
         self._note_box_state(data[1])
         return self._box_uid
 
+    def _box_state_msg(self):
+        return (
+            "cfs: box reports state %02X: it answers only addressing, no other "
+            "request (seen when the CFS gets power while the printer is already "
+            "running; red LEDs). Power off the printer and the CFS together to "
+            "clear it." % (self._box_state or 0)
+        )
+
+    def _respond(self, msg):
+        try:
+            self.gcode.respond_info(msg)
+        except Exception:
+            pass
+
     def _note_box_state(self, state):
         if state == self._box_state:
             return
         previous, self._box_state = self._box_state, state
         if state:
-            msg = (
-                "box reports state %02X (seen after a CFS-only power loss: red LEDs, "
-                "function requests not answered). Power off the printer and the CFS "
-                "together to clear it." % state
-            )
-            logging.warning("cfs: %s", msg)
+            msg = self._box_state_msg()
+            logging.warning(msg)
             self.debug_dump.note(msg)
+            self._respond(msg)
         elif previous:
             logging.info("cfs: box state back to 00")
+            self._respond("cfs: box state back to 00, the box answers requests again")
+            # Read everything on the next heartbeat.
+            self._presence_next = self._box_info_next = 0.0
+            self._wheel_next = self._rfid_next = 0.0
 
     def _try_readdress(self):
         # A failure here must still count as a heartbeat miss, so a broken
@@ -1490,6 +1509,9 @@ class CfsConnection:
                 return eventtime + self.heartbeat_interval
             if alive is None:
                 pass  # a command holds the bus; check again next tick
+            elif alive and self._box_state:
+                # Only A2 until the state clears (it comes in every A2 reply).
+                self._heartbeat_misses = 0
             elif alive:
                 self._heartbeat_misses = 0
                 self._maybe_refresh_presence()

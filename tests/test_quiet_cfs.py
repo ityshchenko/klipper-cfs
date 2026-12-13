@@ -155,9 +155,8 @@ def test_change_cut_stage_homes_y_after_the_retract():
     r.run("_CFS_FULL_LIMITS ENABLE=1 OWNER=change")
     st = r.variables["CFS_STATE"]
     st.update(change_stage="cut", change_spool=3, active_spool=2)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 0.1
     r.other.clear()
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     lines = r.other
     retract = lines.index("G1 E-20.0 F360.0")
     assert lines.count("G28 Y") == 1

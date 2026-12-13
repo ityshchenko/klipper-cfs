@@ -196,8 +196,7 @@ def test_change_turns_runout_off_and_back_on(conn):
     assert "SET_FILAMENT_SENSOR SENSOR=filament_sensor_2 ENABLE=0" in r.other
     assert r.variables["CFS_STATE"]["change_sensors_off"] == 1
     r.variables["CFS_STATE"]["change_stage"] = "done"
-    r.scheduled["_CFS_CHANGE_NEXT"] = 0.1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert "SET_FILAMENT_SENSOR SENSOR=filament_sensor_2 ENABLE=1" in r.other
     assert r.variables["CFS_STATE"]["change_sensors_off"] == 0
 
@@ -211,3 +210,78 @@ def test_end_print_reports_cfs_filament_usage(conn):
     r.run("END_PRINT")
     usage = [m for m in r.messages if m.startswith("cfs usage:")]
     assert usage and "slot 2 1000.0 mm 2.98 g" in usage[-1]
+
+
+# --- CFS_CHANGE_SPOOL in a print (driver runner) -------------------------------
+
+
+class _Stats:
+    """print_stats for the driver, which reads it as a Klipper object."""
+
+    def __init__(self, runner):
+        self.runner = runner
+
+    def get_status(self, eventtime):
+        return self.runner.extra_status["print_stats"]
+
+
+def _change_runner(conn, **kw):
+    r = _runner(conn, **kw)
+    conn.printer.objects["print_stats"] = _Stats(r)
+    r.run_change = True
+    return r
+
+
+def test_change_error_in_a_print_pauses_instead_of_ending_it(conn):
+    # [logic] Klipper's print loop ends the print on any gcode error (also the
+    # Creality virtual_sdcard.py). A change that fails inside the T line pauses,
+    # reports with "!!" and returns, so the print can be resumed.
+    r = _change_runner(conn, temp=25.0, target=25.0)
+    r.run("CFS_CHANGE_SPOOL SPOOL=3")
+    st = r.variables["CFS_STATE"]
+    assert "PAUSE_BASE" in r.other
+    assert [m for m in r.messages if m.startswith("!! CFS_CHANGE_SPOOL: nozzle 25 C")]
+    assert st["change_failed"] == 3 and st["change_stage"] == ""
+
+
+def test_change_error_outside_a_print_raises(conn):
+    # [logic] From the console the error is raised as before; nothing to resume.
+    r = _change_runner(conn, printing=False, temp=25.0, target=25.0)
+    with pytest.raises(MacroError, match="below the purge minimum"):
+        r.run("CFS_CHANGE_SPOOL SPOOL=3")
+    assert "PAUSE_BASE" not in r.other
+    assert r.variables["CFS_STATE"]["change_failed"] == 0
+
+
+def test_change_already_active_returns_at_once(conn):
+    # [logic] Orca repeats the current tool: no stage, no move.
+    r = _change_runner(conn, temp=240.0, target=240.0)
+    r.variables["CFS_STATE"]["active_spool"] = 2
+    r.run("CFS_CHANGE_SPOOL SPOOL=2")
+    assert r.other == [] and "CFS: spool 2 already active" in r.messages
+
+
+def test_resume_refuses_after_a_failed_change(conn):
+    # [logic] The file would go on after the T line with the wrong spool.
+    r = _runner(conn, paused=True)
+    r.variables["CFS_STATE"]["change_failed"] = 3
+    r.run("RESUME")
+    assert "RESUME_BASE" not in " ".join(r.other)
+    assert [m for m in r.messages if "change to spool 3 failed" in m]
+
+
+def test_failed_change_runs_again_for_the_already_active_spool(conn):
+    # [logic] A feed failure leaves the new spool active; T for it must retry.
+    r = _runner(conn, paused=True, temp=240.0, target=240.0)
+    st = r.variables["CFS_STATE"]
+    st.update(active_spool=3, change_failed=3)
+    r.run("CFS_CHANGE_SPOOL SPOOL=3")
+    assert st["change_stage"] == "start"
+
+
+def test_change_abort_forgets_the_failed_change(conn):
+    r = _runner(conn, paused=True)
+    st = r.variables["CFS_STATE"]
+    st["change_failed"] = 3
+    r.run("CFS_CHANGE_ABORT")
+    assert st["change_failed"] == 0

@@ -94,6 +94,35 @@ Leave `activate_air_filtration` off (as in the current profile). The exhaust fol
 `END_PRINT` (`_CFS_FANS_OFF`) turns off `fan0` and `fan2` and leaves `fan1` to the exhaust
 controller.
 
+## Change filament G-code
+
+`T0`..`T3` call `CFS_CHANGE_SPOOL`. It returns only when the change is done (cut, rewind, load,
+chute purge), so the print waits for it, and at the end it puts the head back where `T` was
+called. The cutter (PRECUT X38 Y230, CUT Y306) and the chute (X185 Y292.5 to Y305.5) are at the
+back, so the head must be clear of the print before `T`:
+
+```
+M104 S{max(old_filament_temp, new_filament_temp)} ; purge at the hotter of the two (PLA <-> PETG)
+G1 Z{max_layer_z + 3.0} F1200                     ; clear the print before the CFS moves
+T[next_extruder]
+M109 S[new_filament_temp]
+G1 Z{z_after_toolchange} F600
+```
+
+- [inf] With `T[next_extruder]` in the template Orca does not add its own `T` (PrusaSlicer
+  behaviour, which Orca inherits). Check the sliced file: one `T` line per change.
+- [inf] `old_filament_temp`, `new_filament_temp`, `max_layer_z` and `z_after_toolchange` are Orca
+  placeholders for this template (the Bambu profiles use them); not checked in the Orca code yet.
+- Do not lower Z to the layer before `T` (the 2026-12-13 profile did: `G1 Z{z_after_toolchange}`
+  after a move to X0 Y245). The change starts from wherever `T` is called.
+- The change checks the purge minimum itself (`CFS_CHANGE_PARAMS.purge_min_temp`). If the nozzle is
+  colder, it pauses the print.
+- Turn the prime tower off. The CFS purges `load_length` + `purge_length` (120 + 20 mm) into the
+  chute on every change.
+- If a change fails in a print, the print pauses with a `!!` message. Fix the cause, run
+  `CFS_CHANGE_SPOOL SPOOL=n` for the spool it was changing to (or `CFS_CHANGE_ABORT` to go on with
+  what is loaded), then `RESUME`. `RESUME` refuses before that.
+
 ## Start and end G-code
 
 - Machine start G-code: `START_PRINT EXTRUDER_TEMP=[nozzle_temperature_initial_layer] BED_TEMP=[bed_temperature_initial_layer_single]`,

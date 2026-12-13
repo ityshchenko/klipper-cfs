@@ -37,10 +37,12 @@ and the Python sources and `.so` files in `/usr/share/klipper/klippy/`), with `b
 
 ## Still open
 
-- **A CFS tool change during a print is not safe yet.** `CFS_CHANGE_SPOOL` runs its stages from a
-  `delayed_gcode` and returns at once, so the print file goes on while the change runs. A failed
-  stage now pauses a running print (`_CFS_FAIL`), but the change itself must block the print (or
-  pause and resume around it) before `T0`..`T3` are used in a real print.
+- **A CFS tool change in a print: fixed 2026-12-13, not yet run in a print.** Until then
+  `CFS_CHANGE_SPOOL` ran its stages from a `delayed_gcode` and returned at once, and the print loop
+  (`virtual_sdcard.py` on the printer [code]) went on with the next line. It is now a driver command
+  that runs the stages to the end before it returns. The same print loop ends the print on any gcode
+  error, so an error in a change pauses the print and is reported instead of raised; `RESUME`
+  refuses until the change is done (`CFS_CHANGE_SPOOL SPOOL=n`) or dropped (`CFS_CHANGE_ABORT`).
 
 ## Clean factory files
 

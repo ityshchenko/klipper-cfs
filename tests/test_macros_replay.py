@@ -199,8 +199,7 @@ def test_change_feed_wait_sets_print_mode_after_sensor(conn):
     r = _runner(conn)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="feed_wait", change_spool=4, feed_result="sensor")
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.done()
     assert st["change_stage"] == "purge"
 
@@ -212,11 +211,30 @@ def test_change_feed_stage_arms_wait_before_feeding(conn):
     r = _runner(conn)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="feed", change_spool=4)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.done()
     assert st["change_stage"] == "feed_wait"
-    assert r.scheduled["_CFS_CHANGE_NEXT"] == 1
+
+
+def test_change_spool_runs_a_first_load_to_the_end_in_one_command(conn):
+    # [dump] CFS_CHANGE_SPOOL (driver) runs every stage before it returns, so a
+    # print file waits for it: box path 00 (02:31:45), the stock slot 4 load to
+    # the sensor (21:34), PRINT mode 04 08 00, purge, restore.
+    conn._serial = CaptureSerial(
+        conn, PATH_EMPTY + SLOT4_LOAD + SLOT4_PRINT_MODE, _trip_after_polls(conn, 6)
+    )
+    conn.sensor.detected = False
+    r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    _homed(r, z=True)
+    r.run_change = True
+    r.run("CFS_CHANGE_SPOOL SPOOL=4")
+    st = r.variables["CFS_STATE"]
+    assert conn._serial.done()
+    assert st["change_stage"] == "" and st["active_spool"] == 4
+    assert st["feed_result"] == "sensor" and st["feed_stage"] == ""
+    assert r.scheduled.get("_CFS_FEED_NEXT") == 0
+    assert r.other[-1] == "RESTORE_GCODE_STATE NAME=CFS_CHANGE MOVE=1"
+    assert "CFS_CHANGE_SPOOL: spool 4 ready at the extruder." in r.messages
 
 
 # --- [logic] (no capture yet) -------------------------------------------------
@@ -294,9 +312,8 @@ def test_change_feed_wait_failure_records_state(conn):
     st.update(
         change_stage="feed_wait", change_spool=3, feed_result="stall", feed_stage=""
     )
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
     with pytest.raises(MacroError, match="reason: stall"):
-        r.run_delayed("_CFS_CHANGE_NEXT")
+        r.run("_CFS_CHANGE_STEP")
     assert st["change_stage"] == ""
     assert st["error"] == "feed_no_sensor"
 
@@ -322,8 +339,7 @@ def test_change_cut_stage_retracts_cut_piece_before_rewind(conn):
     r = _runner(conn, temp=200.0, positions=CHANGE_POSITIONS)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="cut", change_spool=4, active_spool=2, cut_verified=True)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.writes == []
     assert "G1 Y306.0 F7000.0" in r.other
     cut = r.other.index("G1 Y306.0 F7000.0")
@@ -340,8 +356,7 @@ def test_change_cut_stage_cold_nozzle_skips_retract(conn):
     r = _runner(conn, temp=25.0, positions=CHANGE_POSITIONS)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="cut", change_spool=4, active_spool=2, cut_verified=True)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert not [m for m in r.other if m.startswith("G1 E")]
     assert any("not retracted" in m for m in r.messages)
     assert st["change_stage"] == "rewind"
@@ -400,8 +415,7 @@ def test_change_purge_stage_uses_cfs_purge(conn):
     _homed(r)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="purge", change_spool=4)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert "G1 E140.0 F300.0" in r.other
     assert st["change_stage"] == "done"
 
@@ -412,16 +426,14 @@ def test_change_park_never_moves_unhomed_z(conn):
     _homed(r)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="park", change_spool=4)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert not [m for m in r.other if "Z" in m]
     assert r.other[-2:] == ["G1 Y292.5 F12000.0", "M400"]
     assert st["change_stage"] == "feed"
     r2 = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
     _homed(r2, z=True)
     r2.variables["CFS_STATE"].update(change_stage="park", change_spool=4)
-    r2.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r2.run_delayed("_CFS_CHANGE_NEXT")
+    r2.run("_CFS_CHANGE_STEP")
     assert "G1 Z30.0 F600" in r2.other
 
 
@@ -458,7 +470,7 @@ def _detect(conn, path, new_spool, at_sensor):
     r.run("CFS_CHANGE_SPOOL SPOOL=%d" % new_spool)
     st = r.variables["CFS_STATE"]
     assert st["change_stage"] == "detect"
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.done()
     assert st["change_stage"] == "detect_check"
     return r, st
@@ -469,10 +481,10 @@ def test_change_after_restart_takes_loaded_spool_from_box(conn):
     # The box connections bank reads 08: spool 4 is the old spool, so the
     # change cuts and rewinds it.
     r, st = _detect(conn, PATH_SLOT4, 3, True)
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert st["active_spool"] == 4
     assert st["change_stage"] == "start"
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert st["change_stage"] == "cut"
 
 
@@ -480,7 +492,7 @@ def test_change_after_restart_to_the_loaded_spool_moves_nothing(conn):
     # [dump] 08 01 -> 08, then PRINT mode 04 08 00 (as after the slot 4 load).
     r, st = _detect(conn, PATH_SLOT4, 4, True)
     conn._serial = CaptureSerial(conn, SLOT4_PRINT_MODE)
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.done()
     assert st["active_spool"] == 4 and st["change_stage"] == ""
     assert not [m for m in r.other if m.startswith("G1")]
@@ -490,9 +502,9 @@ def test_first_load_from_any_spool_skips_cut_and_unload(conn):
     # [dump] Path 00 and the sensor clear: nothing loaded. Spool 1 is out of
     # service, so the first load must not depend on it (no CFS_UNLOAD_ALL).
     r, st = _detect(conn, PATH_EMPTY, 3, False)
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert st["change_stage"] == "start" and st["active_spool"] == 0
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert st["change_stage"] == "park"
     assert conn._serial.writes == [bytes.fromhex("f70104ff0801dc")]
 
@@ -501,7 +513,7 @@ def test_change_refuses_unknown_filament_at_the_sensor(conn):
     # [logic] Box path empty but filament at the extruder sensor.
     r, st = _detect(conn, PATH_EMPTY, 3, True)
     with pytest.raises(MacroError, match="cannot tell which spool"):
-        r.run_delayed("_CFS_CHANGE_NEXT")
+        r.run("_CFS_CHANGE_STEP")
     assert st["change_stage"] == "" and st["error"] == "unknown_loaded"
     assert not [m for m in r.other if m.startswith("G1")]
 
@@ -587,9 +599,8 @@ def test_change_stops_before_rewind_when_cutter_still_pressed(conn):
     r = _cut_runner(conn, ["PRESSED"])
     st = r.variables["CFS_STATE"]
     st.update(change_stage="rewind", change_spool=2, active_spool=4)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
     with pytest.raises(MacroError, match="cfs_cut still PRESSED after the cut"):
-        r.run_delayed("_CFS_CHANGE_NEXT")
+        r.run("_CFS_CHANGE_STEP")
     assert conn._serial.writes == []
     assert st["change_stage"] == ""
     assert st["error"] == "cut_not_released"
@@ -604,8 +615,7 @@ def test_change_rewinds_when_cutter_released(conn):
     r = _cut_runner(conn, ["RELEASED"])
     st = r.variables["CFS_STATE"]
     st.update(change_stage="rewind", change_spool=2, active_spool=4)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.done()
     assert st["change_stage"] == "park"
     assert st["active_spool"] == 2
@@ -619,8 +629,7 @@ def test_change_gate_can_be_turned_off(conn):
     r.variables["CFS_CHANGE_PARAMS"]["cut_release_required"] = False
     st = r.variables["CFS_STATE"]
     st.update(change_stage="rewind", change_spool=2, active_spool=4)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.done()
 
 
@@ -631,8 +640,7 @@ def test_cut_stage_waits_after_the_retract(conn):
     r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="cut", change_spool=2, active_spool=4, cut_verified=True)
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     retract = r.other.index("G1 E-20.0 F360.0")
     assert r.other[retract + 1 : retract + 4] == ["G90", "M400", "G4 P300"]
 
@@ -668,8 +676,7 @@ def test_change_feed_wait_goes_on_after_a_late_sensor(conn):
     r = _runner(conn)
     st = r.variables["CFS_STATE"]
     st.update(change_stage="feed_wait", change_spool=4, feed_result="sensor_late")
-    r.scheduled["_CFS_CHANGE_NEXT"] = 1
-    r.run_delayed("_CFS_CHANGE_NEXT")
+    r.run("_CFS_CHANGE_STEP")
     assert conn._serial.done()
     assert st["change_stage"] == "purge"
 

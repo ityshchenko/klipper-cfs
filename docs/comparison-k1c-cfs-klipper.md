@@ -32,14 +32,14 @@ Upstream fields that our captures cannot check: 0x07 connection motor, 0x03 rema
 | # | Problem | Upstream fix | Status here |
 |---|---|---|---|
 | 1 | EXTRUDE_ERR8 and red LED stay latched after a load | box mode IDLE `04 00 01` | `CFS_CLEAR_BOX_ERROR`, called from `CFS_CLEAR_ERROR`. May explain our open "red LED cause" |
-| 2 | Slot switching failed until the loaded slot was set to PRINT | `04 <mask> 00` after the load | sent by `_CFS_CHANGE_NEXT` once the extruder sensor triggers. Matches the stock order [log] |
+| 2 | Slot switching failed until the loaded slot was set to PRINT | `04 <mask> 00` after the load | sent by `_CFS_CHANGE_STEP` once the extruder sensor triggers. Matches the stock order [log] |
 | 3 | Box keeps its address across power cycles and stops answering the broadcast | try `A2` at `box_addr` first, then broadcast | we only use `A2` at `default_addr`, so we never needed the broadcast. Do not add address assignment without a capture |
 | 4 | Unload jams without tip forming (one slot needed the idler lever released) | cut, then `TIP_FORM_STEPS`, then `11 00 00` before each -15 mm pull | `CFS_TIP_FORM`, off by default (`CFS_CHANGE_PARAMS.tip_form`). Check-ins not added |
 | 5 | Box goes silent after a jam (loose filament in the feed gear) | re-seat the filament, rediscover; sometimes power-cycle box and adapter together | heartbeat reopens the port after 3 misses; nothing else to do in software |
 | 6 | Blocking serial read stalled the reactor and caused a false `verify_heater` shutdown | `reactor.pause` in place of `time.sleep` (reads stayed blocking) | reply waits now yield to the reactor (`rx_poll_interval`). Our rewind waits up to 30 s, so we had the same risk |
 | 7 | Replies queued by the box arrive together with the next reply | PR #1 stream parser | `split_frames`, frames matched by addr and fn |
 | 8 | Jinja `{# #}` comments break, because Klipper strips `#` first | `test_macro_syntax.py` | `tests/test_macro_syntax.py` |
-| 9 | A sensor check right after a move reads stale state, because Klipper renders the whole macro first | split into a second macro | we already use `delayed_gcode` stages |
+| 9 | A sensor check right after a move reads stale state, because Klipper renders the whole macro first | split into a second macro | we use separate stage macros (`_CFS_CHANGE_STEP`), run in order by `CFS_CHANGE_SPOOL` |
 | 10 | Flush length | `nozzle_volume/2.4 + 5/12·volume`, max 600 mm | `CFS_FLUSH` (same formula, written as `(nozzle_volume + volume)/2.4`) |
 
 ## 3. What we keep from this repo instead

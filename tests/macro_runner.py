@@ -36,7 +36,7 @@ EXTENDED_R = re.compile(
 )
 
 
-class MacroError(Exception):
+class MacroError(RuntimeError):
     pass
 
 
@@ -77,6 +77,9 @@ class GCmd:
     def error(self, msg):
         return MacroError(msg)
 
+    def get_raw_command_parameters(self):
+        return " ".join("%s=%s" % kv for kv in self.params.items())
+
 
 class _Printer:
     """The `printer` object seen by templates."""
@@ -97,6 +100,15 @@ class _Printer:
         return self._runner.has(name)
 
 
+class _MacroObject:
+    def __init__(self, runner, name):
+        self.runner = runner
+        self.name = name
+
+    def get_status(self, eventtime):
+        return self.runner.variables[self.name]
+
+
 class MacroRunner:
     def __init__(self, conn, status=None, extra_paths=()):
         self.conn = conn
@@ -111,7 +123,16 @@ class MacroRunner:
         self.other = []
         self.messages = []
         self.extra_paths = tuple(extra_paths)
+        # CFS_CHANGE_SPOOL is a driver command that runs _CFS_CHANGE_SETUP and then
+        # _CFS_CHANGE_STEP until the stage is empty. Tests step the stages by hand, so by default
+        # it runs only the setup; set run_change = True to run the driver command itself.
+        self.run_change = False
+        conn.gcode.run_script_from_command = self._run_script
+        conn.gcode.respond_raw = self.messages.append
         self._load()
+        # The driver reads macro variables as Klipper objects (gcode_macro get_status).
+        for name in self.variables:
+            conn.printer.objects["gcode_macro " + name] = _MacroObject(self, name)
 
     def _load(self):
         for path in sorted(glob.glob(CFG_GLOB)) + list(self.extra_paths):
@@ -205,6 +226,10 @@ class MacroRunner:
     def _run_line(self, line):
         m = EXTENDED_R.match(line)
         cmd = m.group("cmd").upper() if m else line.split()[0].upper()
+        if cmd == "CFS_CHANGE_SPOOL" and not self.run_change:
+            line = "_CFS_CHANGE_SETUP" + line[len(cmd) :]
+            m = EXTENDED_R.match(line)
+            cmd = "_CFS_CHANGE_SETUP"
         if (
             cmd in self.macros
             or cmd in ("SET_GCODE_VARIABLE", "UPDATE_DELAYED_GCODE")

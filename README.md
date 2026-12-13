@@ -19,7 +19,7 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 | Feed by length (`CFS_FEED LENGTH=`) | **not usable for loading.** From the parked position the box ran 1057 units for a 200-unit request and ignored the stop (bench 2026-12-13) | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
 | Cut with filament, retract, purge at the chute (`CFS_PURGE`) | **works** (PLA and PETG); purge size and timing to tune | `dumps/capture-2026-12-10-cut-purge-change-2-3-4/` |
-| Full tool change (`CFS_CHANGE_SPOOL`) | **works: 2 → 3 → 4 at 240 °C**; one EXTRUDE_ERR8 on a first load (see Known issues) | same capture |
+| Full tool change (`CFS_CHANGE_SPOOL`) | **works from the console: 2 → 3 → 4 at 240 °C**; one EXTRUDE_ERR8 on a first load (see Known issues). Since 2026-12-13 it runs to the end inside the command, so a print waits for it (replay-tested); not yet run in a print | same capture |
 | `PAUSE` / `RESUME` / `CANCEL_PRINT` | broken: the factory macros still call `BOX_*` | `docs/printer-override.md` |
 
 Slot 1 on the test box was out of service until 2026-12-13 (stuck endstop). It works on the bench
@@ -173,7 +173,7 @@ the sensor section changes or disables it. See `docs/mainsail-humidity.md`.
 
 | Macro | What it does |
 |---|---|
-| `T0`..`T3` (`config/cfs_tools.cfg`), `CFS_CHANGE_SPOOL SPOOL=n` | Tool change: cut, retract 20 mm, rewind the old spool, feed to the sensor, set print mode, `CFS_PURGE`. If the active spool is unknown (after a restart) it asks the box which slot is in the path (`08 01`); with nothing loaded it is a first load from any spool. Does not heat: set the temperature first |
+| `T0`..`T3` (`config/cfs_tools.cfg`), `CFS_CHANGE_SPOOL SPOOL=n` | Tool change: cut, retract 20 mm, rewind the old spool, feed to the sensor, set print mode, `CFS_PURGE`. If the active spool is unknown (after a restart) it asks the box which slot is in the path (`08 01`); with nothing loaded it is a first load from any spool. Does not heat: set the temperature first. Returns only when the change is done, so a print file waits. In a print an error pauses the print (not ends it), and `RESUME` refuses until `CFS_CHANGE_SPOOL SPOOL=n` succeeds or `CFS_CHANGE_ABORT` |
 | `CFS_PURGE [LOAD=] [LEN=] [BUMPS=]` | At the chute: extrude `load_length` (120, sensor to nozzle) + `purge_length` (20), wait `purge_dwell`, bump PRECHUTE → CHUTE `chute_bumps` times at the cut speed. Variables in `CFS_CHANGE_PARAMS` |
 | `CFS_FEED_TO_SENSOR SPOOL=n [SENSOR=filament_sensor_2] [CAP=2500]` | One feed that stops on the extruder sensor. `CAP` is only a safety limit (the tubes are about 2 m) |
 | `_CFS_REWIND_SPOOL SPOOL=n`, `CFS_REWIND_ACTIVE_SPOOL`, `CFS_UNLOAD_ALL` | Rewind: IDLE, then `11 <m> 00`, then `11 <m> 01` |

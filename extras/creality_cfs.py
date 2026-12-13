@@ -999,6 +999,11 @@ class CfsConnection:
             "CFS_CONNECT", self.cmd_CFS_CONNECT, desc=self.cmd_CFS_CONNECT_help
         )
         self.gcode.register_command(
+            "CFS_CHANGE_SPOOL",
+            self.cmd_CFS_CHANGE_SPOOL,
+            desc=self.cmd_CFS_CHANGE_SPOOL_help,
+        )
+        self.gcode.register_command(
             "CFS_DISCONNECT", self.cmd_CFS_DISCONNECT, desc=self.cmd_CFS_DISCONNECT_help
         )
         self.gcode.register_command(
@@ -2101,6 +2106,56 @@ class CfsConnection:
         "slot, fn 0x0D [mask 02]) and the tag is read after. [SPOOL=<1-4>] "
         "(default: every slot with filament) [ADDR=<1-255>]"
     )
+
+    # Tool change runner. The stages are macros (config/cfs_macros.cfg); this only runs them in
+    # order, inside the command, so a print file waits for the whole change (the stock box and
+    # Happy Hare also block in T). Klipper's print loop ends the print on any gcode error, so in a
+    # print an error pauses (_CFS_CHANGE_FAILED) and is reported instead of raised.
+    CHANGE_SETUP = "_CFS_CHANGE_SETUP"
+    CHANGE_STEP = "_CFS_CHANGE_STEP"
+    CHANGE_FAILED = "_CFS_CHANGE_FAILED"
+    CHANGE_MAX_STEPS = 30
+    cmd_CFS_CHANGE_SPOOL_help = (
+        "Tool change to SPOOL=1..4 (cut, rewind, feed to the extruder sensor, purge at the"
+        " chute); returns when done. ACCEL= SPEED= for the purge moves, DONT_PURGE=1 for a test"
+    )
+
+    def _change_stage(self):
+        macro = self.printer.lookup_object("gcode_macro CFS_STATE")
+        return macro.get_status(self.reactor.monotonic()).get("change_stage", "")
+
+    def _print_active(self):
+        stats = self.printer.lookup_object("print_stats", None)
+        if stats is None:
+            return False
+        state = stats.get_status(self.reactor.monotonic()).get("state")
+        return state in ("printing", "paused")
+
+    def cmd_CFS_CHANGE_SPOOL(self, gcmd):
+        run = self.gcode.run_script_from_command
+        stage = ""
+        try:
+            run(" ".join((self.CHANGE_SETUP, gcmd.get_raw_command_parameters())))
+            for _ in range(self.CHANGE_MAX_STEPS):
+                stage = self._change_stage()
+                if not stage:
+                    return
+                run(self.CHANGE_STEP)
+            raise gcmd.error(
+                "CFS_CHANGE_SPOOL: still at stage %s after %d steps"
+                % (stage, self.CHANGE_MAX_STEPS)
+            )
+        except self.printer.command_error as e:
+            msg = str(e)
+            logging.warning("cfs: tool change failed at stage %r: %s", stage, msg)
+            try:
+                run("%s SPOOL=%d" % (self.CHANGE_FAILED, gcmd.get_int("SPOOL", 0)))
+            except self.printer.command_error:
+                logging.exception("cfs: %s failed", self.CHANGE_FAILED)
+            if not self._print_active():
+                raise
+            # Paused, not ended: RESUME refuses until the change is done or aborted.
+            self.gcode.respond_raw("!! " + msg)
 
     def cmd_CFS_RFID_SCAN(self, gcmd):
         self._require_connected(gcmd)

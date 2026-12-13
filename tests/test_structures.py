@@ -92,8 +92,8 @@ class DummyPrinter:
     def register_event_handler(self, _event, _handler):
         pass
 
-    def command_error(self, msg):
-        return RuntimeError(msg)
+    # Klipper's printer.command_error is an exception class (raise and except).
+    command_error = RuntimeError
 
     def config_error(self, msg):
         return ValueError(msg)

@@ -66,7 +66,9 @@ others disagree with Klipper, follow Klipper and note the difference in a commen
 - **The whole template renders before any line runs.** An `action_raise_error` anywhere stops the
   lines before it too. When earlier lines must run, end with `_CFS_FAIL MSG="..."` as the last line.
 - `printer.*` values are the state at render time. To read the result of a command, run it, then
-  read the result in a later `delayed_gcode` stage (see `_CFS_CHANGE_NEXT`).
+  read the result in a later macro call: a macro called from another one renders when it runs
+  (see `_CFS_CHANGE_STEP`, run in order by `CFS_CHANGE_SPOOL`). A `delayed_gcode` stage does not
+  block a print file: the print loop goes on with the next line.
 - `SET_GCODE_VARIABLE` parses `VALUE` with `ast.literal_eval`: strings need `'"text"'`.
 - The printer runs **Jinja2 2.11.3** (`tools/target/k1max-klippy-env.txt`). Do not use 3.x-only
   features. CI renders the macros with 2.11.3.

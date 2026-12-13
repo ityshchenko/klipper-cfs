@@ -893,6 +893,12 @@ class CfsConnection:
         self.remain_fn = config.getint("remain_fn", default=0x03, minval=0, maxval=0xFF)
         self.rfid_interval = config.getfloat("rfid_interval", default=10.0, minval=0.0)
         self._rfid_next = 0.0
+        # CFS_RFID_SCAN: 0D <mask> 02 makes the box turn the spool and read its
+        # tag; the reply comes when it is done, 16.4-19.2 s per slot (printer,
+        # 2026-12-13 03:57-03:58).
+        self.rfid_scan_timeout = config.getfloat(
+            "rfid_scan_timeout", default=40.0, above=0.0
+        )
         self.material_database = config.get(
             "material_database",
             default="/usr/data/creality/userdata/box/material_database.json",
@@ -1054,6 +1060,9 @@ class CfsConnection:
         )
         self.gcode.register_command(
             "CFS_SPOOL_SET", self.cmd_CFS_SPOOL_SET, desc=self.cmd_CFS_SPOOL_SET_help
+        )
+        self.gcode.register_command(
+            "CFS_RFID_SCAN", self.cmd_CFS_RFID_SCAN, desc=self.cmd_CFS_RFID_SCAN_help
         )
         self.gcode.register_command(
             "CFS_USAGE_RESET",
@@ -2084,6 +2093,46 @@ class CfsConnection:
         slots = [spool] if spool else [1, 2, 3, 4]
         gcmd.respond_info("\n".join("cfs " + self._slot_text(s) for s in slots))
 
+    cmd_CFS_RFID_SCAN_help = (
+        "Make the box read the spool tags: it turns each spool (about 20 s per "
+        "slot, fn 0x0D [mask 02]) and the tag is read after. [SPOOL=<1-4>] "
+        "(default: every slot with filament) [ADDR=<1-255>]"
+    )
+
+    def cmd_CFS_RFID_SCAN(self, gcmd):
+        self._require_connected(gcmd)
+        if self._feed_active:
+            raise gcmd.error("cfs: a feed is running, scan later")
+        addr = self._gcmd_addr(gcmd)
+        spool = gcmd.get_int("SPOOL", 0, minval=0, maxval=4)
+        if spool:
+            slots = [spool]
+        else:
+            mask = self._read_presence(addr)
+            slots = [s for s in range(1, 5) if mask & (1 << (s - 1))]
+            if not slots:
+                gcmd.respond_info("cfs: no filament in any slot, nothing to scan")
+                return
+        for slot in slots:
+            bit = 1 << (slot - 1)
+            self._wheel_select(slot, addr)
+            result = self._query_frame(
+                addr,
+                self.set_pre_loading_fn,
+                bytes([bit, 0x02]),
+                wait=True,
+                timeout=self.rfid_scan_timeout,
+            )
+            status = result["parsed"]["status"]
+            if status != 0:
+                raise gcmd.error(
+                    "cfs: tag scan of slot %d refused: status %s"
+                    % (slot, status_name(status))
+                )
+            self._sync_wheel(addr, "after the tag scan")
+            self._read_rfid(bit, addr)
+            gcmd.respond_info("cfs " + self._slot_text(slot))
+
     cmd_CFS_SPOOL_SET_help = (
         "Set the filament left on the tagged spool in a slot, in m (for a new "
         "spool with a reused tag, or to correct it). SPOOL=<1-4> REMAINING=<m>"
@@ -2736,7 +2785,12 @@ class CfsConnection:
             raise gcmd.error("ACTION must be one of CLOSE, OPEN, RUN, TIGHT")
         mask = self._gcmd_slot_mask(gcmd)
         payload = bytes([mask, action_map[action]])
-        # RUN and TIGHT take about 38 s per slot (k1c-cfs-klipper, untested here).
+        if mask in (1, 2, 4, 8):
+            # RUN turns the spool (printer 2026-12-13): count the wheel for it.
+            self._wheel_select(_path_spool(mask), addr)
+        # [log] RUN (02) is answered after 16.4-19.2 s per slot: the box turns
+        # the spool and reads its tag (printer 2026-12-13). TIGHT: about 38 s
+        # upstream, untested here.
         timeout = 45.0 if action in ("RUN", "TIGHT") else None
         result = self._query_frame(
             addr, self.set_pre_loading_fn, payload, wait=True, timeout=timeout

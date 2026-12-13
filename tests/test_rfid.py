@@ -264,3 +264,114 @@ def test_no_database_shows_the_material_id(tmp_path):
     st = conn.get_status()
     assert st["spool_material"][0] == "id 00003"
     assert st["spool_temp"][0] is None
+
+
+# Printer 2026-12-13 (debug dump on the K1 Max, after CFS_SET_PRE_LOADING ACTION=RUN):
+# 0D <mask> 02 is answered when the box has turned the spool, 16.4-19.2 s later.
+SCAN_SLOT1 = ("f70105ff0d0102b6", "f70103000d9e")  # 03:58:00.373 -> 03:58:18.440
+SCAN_SLOT2 = ("f70105ff0d020289", "f70103000d9e")  # 03:57:00.567 -> 03:57:17.010
+PRESENCE_ALL = ("f70104ff0800db", "f7010400080fdd")  # 03:57:19 0f
+RFID_SLOT1 = (
+    "f70104ff02015e",
+    "f7012e0002413a414231323430303030413231303030303330464646463030303038"
+    "323837343330383030303030303b5d",
+)
+# 03:58:20 after all four scans.
+REMAIN_ALL = (REMAIN_REQ, "f70107000312053d3f93")
+
+
+def test_scan_one_slot_turns_it_then_reads_the_tag(tmp_path):
+    # [dump] request bytes as sent on the printer; the 02 01 reply from the bench.
+    conn = _conn(tmp_path)
+    conn._serial = CaptureSerial(conn, [SCAN_SLOT1, RFID_SLOT1, REMAIN_ALL])
+    cmd = DummyCmd({"SPOOL": 1})
+    conn.cmd_CFS_RFID_SCAN(cmd)
+    assert conn._serial.done()
+    assert cmd.messages[-1].startswith(
+        "cfs slot 1: Generic Generic PETG (PETG) #FFFF00"
+    )
+    assert conn.get_status()["box_remain"] == [18, 5, 61, 63]
+    assert conn._wheel_slot == 1
+
+
+def test_scan_uses_the_long_timeout(tmp_path):
+    # [logic] the box answers after up to 19.2 s; the default 3 s would time out.
+    conn = _conn(tmp_path)
+    seen = []
+    real = conn._query_frame
+
+    def spy(addr, fn, data=b"", wait=True, timeout=None, status=0xFF):
+        seen.append((fn, timeout))
+        return real(addr, fn, data, wait, timeout, status)
+
+    conn._query_frame = spy
+    conn._serial = CaptureSerial(conn, [SCAN_SLOT1, RFID_SLOT1, REMAIN_ALL])
+    conn.cmd_CFS_RFID_SCAN(DummyCmd({"SPOOL": 1}))
+    assert seen[0] == (0x0D, 40.0)
+
+
+def test_scan_all_reads_presence_and_scans_each_present_slot(tmp_path):
+    # [dump] presence 0f; per slot 0D <mask> 02 then 02 <mask>.
+    conn = _conn(tmp_path)
+    script = [PRESENCE_ALL]
+    for slot in range(1, 5):
+        bit = 1 << (slot - 1)
+        req = conn._build_frame(1, 0xFF, 0x0D, bytes([bit, 2])).hex()
+        script.append((req, "f70103000d9e"))
+        rreq = conn._build_frame(1, 0xFF, 0x02, bytes([bit])).hex()
+        text = ("%s:none;" % "ABCD"[slot - 1]).encode()
+        script.append((rreq, conn._build_frame(1, 0, 0x02, text).hex()))
+        script.append(REMAIN_ALL)
+    conn._serial = CaptureSerial(conn, script)
+    cmd = DummyCmd({})
+    conn.cmd_CFS_RFID_SCAN(cmd)
+    assert conn._serial.done()
+    assert cmd.messages == ["cfs slot %d: none" % s for s in range(1, 5)]
+    assert SCAN_SLOT2[0] == script[4][0]  # slot 2 frame matches the printer's
+
+
+def test_scan_counts_the_wheel_for_the_scanned_slot(tmp_path):
+    # [logic] with a wheel baseline: 0E before (previous slot) and after the scan.
+    conn = _conn(tmp_path)
+    conn._wheel_raw = 0.0
+    conn._wheel_slot = 4
+    wheel = lambda v: (  # noqa: E731
+        "f70104ff0e01a2",
+        conn._build_frame(1, 0, 0x0E, __import__("struct").pack(">f", v)).hex(),
+    )
+    conn._serial = CaptureSerial(
+        conn, [wheel(-5.0), SCAN_SLOT1, wheel(-5.0 + 11.68), RFID_SLOT1, REMAIN_ALL]
+    )
+    conn.cmd_CFS_RFID_SCAN(DummyCmd({"SPOOL": 1}))
+    assert conn._serial.done()
+    usage = conn.get_status()["usage_mm"]
+    assert usage[3] == pytest.approx(5.0)
+    assert usage[0] == pytest.approx(-11.7, abs=0.05)
+    assert conn.get_status()["usage_unassigned_mm"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "enabled,box_state,print_state,expect",
+    [
+        (0, 0, "standby", False),
+        (1, 0, "standby", True),
+        (1, 1, "standby", False),
+        (1, 0, "printing", False),
+    ],
+)
+def test_startup_scan_macro_is_opt_in(
+    tmp_path, enabled, box_state, print_state, expect
+):
+    # [logic] _CFS_RFID_SCAN_START (config/cfs_macros.cfg), 20 s after start.
+    pytest.importorskip("jinja2")
+    from tests.macro_runner import MacroRunner
+
+    conn = _conn(tmp_path)
+    conn._box_state = box_state
+    called = []
+    conn.gcode.commands["CFS_RFID_SCAN"] = (lambda gcmd: called.append(1), "")
+    r = MacroRunner(conn, status={"print_stats": {"state": print_state}})
+    r.variables["CFS_RFID_PARAMS"]["scan_on_start"] = enabled
+    assert "_CFS_RFID_SCAN_START" in r.scheduled
+    r.run_delayed("_CFS_RFID_SCAN_START")
+    assert bool(called) is expect

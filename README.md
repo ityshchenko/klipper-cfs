@@ -15,7 +15,7 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 | Rewind (`_CFS_REWIND_SPOOL`) | **works for slots 2, 3 and 4; more testing needed.** The box ends the rewind by itself; the stop condition is not known | same capture |
 | Measuring wheel unit and direction | **works; about 0.96 mm per unit from one bench point, may need calibrating** (`docs/measuring-wheel.md`); forward counts down, rewind up; restarts at 0 after a box power-on | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Filament usage per print (`CFS_USAGE`, `printer.creality_cfs.usage_*`) | **replay-tested only**; reads the wheel (`0E`) like stock does while printing. Not yet run on the printer | stock Cube capture 2026-12-08, bench 2026-12-13 |
-| Spool tags (RFID/NFC: `02`, `03`), material lookup, remaining length per tag (`CFS_RFID_READ`, `CFS_SPOOL_SET`) | **reads work on the bench** (Flipper-written tag on slot 1). Not yet run on the printer; tags are not written | `dumps/capture-2026-12-13-bench-rfid/`, `docs/spool-tags.md` |
+| Spool tags (RFID/NFC: `02`, `03`, scan `0D <mask> 02`), material lookup, remaining length per tag (`CFS_RFID_SCAN`, `CFS_RFID_READ`, `CFS_SPOOL_SET`) | **works on the printer**: four tags read (three Flipper-written, one Creality). Tags are not written | `dumps/capture-2026-12-13-bench-rfid/`, `dumps/capture-2026-12-13-printer-rfid-scan/`, `docs/spool-tags.md` |
 | Feed by length (`CFS_FEED LENGTH=`) | **not usable for loading.** From the parked position the box ran 1057 units for a 200-unit request and ignored the stop (bench 2026-12-13) | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
 | Cut with filament, retract, purge at the chute (`CFS_PURGE`) | **works** (PLA and PETG); purge size and timing to tune | `dumps/capture-2026-12-10-cut-purge-change-2-3-4/` |
@@ -152,6 +152,7 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 | `CFS_DEBUG_DUMP [ENABLE=0/1]`, `CFS_DUMP_MARK TEXT=` | RS485 debug dump: state, on/off at runtime, markers |
 | `CFS_USAGE [SYNC=1]` | Filament taken from each slot since `CFS_USAGE_RESET`, in mm and g (measuring wheel, net of rewinds, purge included). `SYNC=1` reads the wheel first. `_CFS_PRINT_END` (END_PRINT, CANCEL_PRINT) calls it, so the Mainsail console shows it after each print; also in `klippy.log` |
 | `CFS_USAGE_RESET` | Zero the usage (START_PRINT calls it) |
+| `CFS_RFID_SCAN [SPOOL=]` | Make the box read the spool tags: it turns each spool for about 20 s (`0D <mask> 02`). Needed after a power-on, when every slot reads `unknown`. `CFS_RFID_PARAMS.scan_on_start` does it at startup (off by default) |
 | `CFS_RFID_READ [SPOOL=]` | Read the spool tags now: material (from the printer's `material_database.json`), colour, length on the tag, metres left. The heartbeat reads them every `rfid_interval` (10 s) and reports new tags in the console |
 | `CFS_SPOOL_SET SPOOL= REMAINING=` | Set the metres left on the tagged spool in a slot (kept in `cfs_spools.json`) |
 | `CFS_SET_DENSITY SPOOL= DENSITY=` | Density in g/cm³ for a slot's weight (config: `filament_density`) |

@@ -26,8 +26,18 @@ seen by the user, [inf] inferred.
 | `busy` | [log] re-inserted, during the box's self-load (about 20 s) |
 | the tag, 40 characters | [log] once the self-load ended (03:03:40) |
 
-The box scans while it self-loads after a spool is inserted [inf]. Turning the spool by hand later
-changed nothing [log]. The upstream project saw `A:none;` for a spool without a chip.
+**What makes the box read a tag:**
+- [log] Its self-load after a spool is inserted (bench). Turning the spool by hand later changed
+  nothing.
+- [log] **`0D <mask> 02`** (pre-loading "RUN" upstream, "re-arm" at gitstonelabs): the box turns the
+  spool and reads the tag, and answers only when done, after 16.4–19.2 s per slot (printer,
+  `dumps/capture-2026-12-13-printer-rfid-scan/`). The wheel moved only +11.7 units over three slots, and nothing went into the tubes
+  [user]. This is `CFS_RFID_SCAN`.
+- [log] `0D 02 01` (stock sends `0D 0F 01` at startup) was answered at once, moved nothing and read
+  no tag over 2 minutes.
+- [log] After a power-on every slot reads `unknown` until one of the above.
+
+The upstream project saw `A:none;` for a spool without a chip.
 
 [str] `box_wrapper` has `communication_get_rfid`, `rfid_check`,
 `box_start_get_rfid_and_remain_len`, and the errors "left rfid card error" and "right rfid card
@@ -36,8 +46,11 @@ error". So each slot reads two tag positions, which fits two tags on one spool.
 **`03`:**
 - [log] It read `0x64` (100) with no tag, `00` with the filament out, and `ff` while busy.
 - [log] It read `0x0f` (15) once the tag was read.
-- [inf] It is probably a percentage the box keeps, but the 15 for a fresh 250 g tag does not fit
-  that. The meaning is open. The driver shows it as `box_remain` and does not use it.
+- [log] On the printer it changed during each scan: slot 2 from `64` to `05`; after all four scans
+  18, 5, 61 and 63 (tags: 250 g, 250 g, 1 kg, 750 g).
+- [inf] It may be the box's own estimate of what is left, measured while it turns the spool (for
+  example from the spool diameter). The meaning is open. The driver shows it as `box_remain` and
+  does not use it.
 
 ## Tag layout
 
@@ -54,6 +67,11 @@ below are the ones the community tag tools use [inf]:
 | 25–28 | length in m | `0082` = 82 m, the 250 g code (1 kg is `0330`) |
 | 29–34 | serial | `874308` |
 | 35–40 | reserved | `000000` |
+
+[log] The printer read four tags on 2026-12-13. Slot 4 is a genuine Creality tag:
+`AB1240276A21010010FFFFFF0247727882000000`, vendor `0276`, ID `01001` = Hyper PLA, white, `0247` =
+750 g. The same field positions decode it, which supports the layout. Slots 1–3 (Flipper-written)
+are Generic PETG, `#FFFF00` 82 m, `#FFA500` 82 m and `#706E6A` 330 m.
 
 [user] The label was meant to say CR-PETG Yellow 250 g. Colour and weight match. The material ID is
 the generic PETG one: the Flipper tool probably wrote it, or uses another ID list.
@@ -75,6 +93,9 @@ The options are in `config/creality_cfs.cfg`; status fields are in `printer.crea
   Without the file, the name shows as `id 00003`.
 - **Weight:** a tagged slot uses the database density for `CFS_USAGE` grams, not
   `filament_density`.
+- **At startup:** `CFS_RFID_PARAMS` `variable_scan_on_start: 1` (in `config/cfs_macros.cfg`) runs
+  `CFS_RFID_SCAN` 20 s after Klipper starts, if the box is in state `00` and no print is running.
+  It is off by default, because it turns the spools with nobody at the printer.
 - **Remaining filament:** kept on the host, per tag text. The tags are never written.
   - Remaining = the tag's length minus the wheel usage of that slot (`docs/measuring-wheel.md`).
   - It is saved to `spool_file` (default `cfs_spools.json` next to `printer.cfg`) at every
@@ -82,7 +103,9 @@ The options are in `config/creality_cfs.cfg`; status fields are in `printer.crea
   - A new spool that reuses the same tag text continues from the old remainder. Set it with
     `CFS_SPOOL_SET SPOOL=<n> REMAINING=<m>`.
 - **Commands:**
-  - `CFS_RFID_READ [SPOOL=]` reads the tags now and reports each slot;
+  - `CFS_RFID_SCAN [SPOOL=]` makes the box read the tags: it turns each spool (about 20 s each; no
+    `SPOOL` = every slot with filament). The wheel movement goes to the scanned slot;
+  - `CFS_RFID_READ [SPOOL=]` reports what the box has read, without a scan;
   - `CFS_SPOOL_SET SPOOL= REMAINING=` sets the metres left on the tagged spool in a slot.
 - **Status fields:** `rfid` (`tag`, `none`, `unknown`, `busy` or empty), `rfid_tag` (raw text),
   `spool_material`, `spool_type`, `spool_color`, `spool_length_m`, `spool_remaining_m`,

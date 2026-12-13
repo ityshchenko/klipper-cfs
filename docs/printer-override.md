@@ -135,6 +135,36 @@ They are not part of the `config/*.cfg` deploy. Deploying them replaces the two 
 - Deploy (not done): back up both files, copy them over, paste the live `SAVE_CONFIG` block back into
   `printer.cfg`, restart Klipper, check `Printer is ready`.
 
+## Creality services stopped (2026-12-13 05:20)
+
+Prints start from Moonraker / Mainsail only and HelixScreen is the touch UI, so the Creality
+services were stopped and their init scripts made non-executable. `rcS` runs each script as
+`$i start`, so a non-executable one is skipped (HelixScreen disables `S99start_app` the same way).
+Use `chmod a-x`: BusyBox `chmod -x` clears only the owner bit, and root still runs the script
+through the group or other bit.
+
+| Init script | What it ran | Why it is not needed |
+|---|---|---|
+| `S99creality-backend` (written by the HelixScreen installer at 04:30) | `master-server`, `app-server` (`web-server` is missing on this printer) | Backend for the Creality screen, Creality Print and the cloud app. A Klipper client on `/tmp/klippy_uds` whose binary holds the stock `BOX_*` commands [str]. No TCP port |
+| `S70cx_ai_middleware` | `cx_ai_middleware` | AI first-layer and flow detection for `master-server` (`/tmp/ai_server_uds`) [str] |
+| `S97webrtc` | `webrtc <serial>` | Creality cloud camera stream [inf]. Mainsail uses `mjpg_streamer` on port 8080 |
+| `S99mdns` | `mdns --service _Creality-<serial>._udp.local` | Creality Print discovery |
+| (none; `report.sh`, started by `master-server`/`app-server`) | `log_main` | Creality log reporting; stopped with `/usr/bin/report.sh stop` |
+
+Kept:
+- the camera (`cam_app`, `mjpg_streamer`, started by udev through `auto_uvc.sh`);
+- `device_manager` and `ubusd` (hardware events over ubus; what depends on them is not known);
+- `wipe_data` (the factory-reset helper; it deletes `/usr/data` settings and reboots, the recovery
+  path);
+- the boot scripts (`S05`..`S13`, `S58factoryreset`).
+
+[log] After the stop: Klipper ready, CFS connected, camera snapshot HTTP 200, free memory up from
+about 71.7 to 78.7 MB.
+
+Revert: `chmod +x /etc/init.d/S99creality-backend /etc/init.d/S70cx_ai_middleware
+/etc/init.d/S97webrtc /etc/init.d/S99mdns`, then start each one (or reboot). A HelixScreen update may
+write `S99creality-backend` again executable: check `ls -l /etc/init.d/` after an update.
+
 ## How to revert
 
 ```sh

@@ -1998,11 +1998,14 @@ class CfsConnection:
         if tag is None:
             return "slot %d: %s" % (slot, self._rfid_text[slot - 1] or "not read")
         info = self._slot_material(slot)
-        name = (
-            "%s %s (%s)" % (info["brand"], info["name"], info["type"])
-            if info
-            else "material id %s" % tag["material_id"]
-        )
+        if info:
+            # The database names often start with the brand ("Generic PETG").
+            name = info["name"]
+            if info["brand"] and not name.startswith(info["brand"]):
+                name = "%s %s" % (info["brand"], name)
+            name = "%s (%s)" % (name, info["type"])
+        else:
+            name = "material id %s" % tag["material_id"]
         text = "slot %d: %s %s, %d m on the tag" % (
             slot,
             name,

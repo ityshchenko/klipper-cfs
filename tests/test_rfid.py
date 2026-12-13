@@ -185,7 +185,7 @@ def test_heartbeat_reports_none_busy_then_the_tag(tmp_path):
     msgs = conn.gcode.messages
     assert msgs[0] == "cfs: slot 1: none"
     assert len(msgs) == 2  # "busy" is not announced
-    assert msgs[1].startswith("cfs: slot 1: Generic Generic PETG (PETG) #FFFF00")
+    assert msgs[1].startswith("cfs: slot 1: Generic PETG (PETG) #FFFF00")
     assert "82 m on the tag, 82.0 m left, 220-270 C" in msgs[1]
 
 
@@ -233,7 +233,7 @@ def test_rfid_read_command_reports_all_slots(tmp_path):
     cmd = DummyCmd({})
     conn.cmd_CFS_RFID_READ(cmd)
     lines = cmd.messages[-1].split("\n")
-    assert lines[0].startswith("cfs slot 1: Generic Generic PETG (PETG) #FFFF00")
+    assert lines[0].startswith("cfs slot 1: Generic PETG (PETG) #FFFF00")
     assert lines[1:] == [
         "cfs slot 2: unknown",
         "cfs slot 3: unknown",
@@ -287,9 +287,7 @@ def test_scan_one_slot_turns_it_then_reads_the_tag(tmp_path):
     cmd = DummyCmd({"SPOOL": 1})
     conn.cmd_CFS_RFID_SCAN(cmd)
     assert conn._serial.done()
-    assert cmd.messages[-1].startswith(
-        "cfs slot 1: Generic Generic PETG (PETG) #FFFF00"
-    )
+    assert cmd.messages[-1].startswith("cfs slot 1: Generic PETG (PETG) #FFFF00")
     assert conn.get_status()["box_remain"] == [18, 5, 61, 63]
     assert conn._wheel_slot == 1
 

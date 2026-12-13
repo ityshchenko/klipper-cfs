@@ -20,9 +20,11 @@ tests/                     pytest; serial is stubbed; frames replayed from dumps
   capture_replay.py          captured frame sequences, CaptureSerial, FakeSensor
   macro_runner.py            renders config macros with Jinja2 like Klipper, runs CFS_* on the real driver
   test_memory.py             old vs new split_frames/CRC, bounded rx queue
+  test_wheel.py              measuring wheel (0E) reads and per-slot usage (CFS_USAGE)
   test_structures.py         Dummy Klipper objects (DummyConfig, DummyPrinter, DummyCmd, ...)
 tools/
   cfs_serial_proxy.py        capture proxy, runs on the printer (stdlib, 3.8)
+  cfs_bench.py               talk to a CFS on the bench (adapter on the host, no Klipper), logs in the proxy format
   decode_capture.py          capture or debug_dump .txt/.txt.gz (several in order) -> frames_decoded.txt
   add_cfs_markers.py         adds M118 markers to a G-code file
   check_klipper_cfg.py       static Klipper config check (CI)
@@ -132,7 +134,7 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
    - Cut: `[gcode_button cfs_cut]` reads the factory cutter endstop on `nozzle_mcu:PA8`. `CFS_CHECK_CUTTER` moves PRECUT → CUT and checks the bumper is pressed there, then sets `CFS_STATE.cut_verified`. `CFS_CUT_FILAMENT` refuses until that check has passed this boot (see `docs/cut-sequence.md`). Positions come from `[cfs_positions]` (`extras/cfs_positions.py`, `CFS_TEACH_POS`).
    - Tool change stages (`_CFS_CHANGE_NEXT`): detect (only when `active_spool` is 0: `08 01` → `printer.creality_cfs.path_spool`), start, cut (`CFS_CUT_FILAMENT`, then retract `cut_retract` 20 mm at 360 like stock, because the blade stays in the cut until then), rewind, park (PRECHUTE; Z only if homed), feed, feed_wait, purge (`CFS_PURGE`), done. Spool materials on the test box: 2 PLA (200 °C), 3 and 4 PETG (240 °C).
    - `CFS_SAFE_MOVE` backs off to `precut_y - 30` only when X travels. PRECUT/CUT and PRECHUTE/CHUTE share X.
-   - Loading uses `CFS_FEED_TO_SENSOR` (one `CFS_FEED ... SENSOR=filament_sensor_2`, `CAP=2500` as a safety limit; the tubes are about 2 m). **The box feed counter is not validated** (unit unknown), so do not load with `CFS_FEED LENGTH=`.
+   - Loading uses `CFS_FEED_TO_SENSOR` (one `CFS_FEED ... SENSOR=filament_sensor_2`, `CAP=2500` as a safety limit; the tubes are about 2 m). Do not load with `CFS_FEED LENGTH=`: from the parked position the box ran 1057 units for a 200-unit request and ignored the stop (bench 2026-12-13).
    - In a macro, `action_raise_error` aborts the whole template before any line runs (Klipper renders it first). So use `_CFS_FAIL MSG=...` as the last line when earlier lines must run.
    - `config/start_print.cfg` is a Klipper-docs style `START_PRINT`: `PRIME=line|chute|none` (`variable_prime`; `chute` runs `CFS_PURGE LOAD=0`, checks the chute and temperature before anything moves, skips without filament at the sensor). `END_PRINT` (same file) retracts `variable_retract` 1 mm while hot, then `_CFS_PRINT_END`; no box calls. Tests: `tests/test_start_print.py`.
 
@@ -148,10 +150,10 @@ The repo is a Klipper plugin for the Creality File System (CFS), a 4-slot filame
 ## Protocol facts that are easy to get wrong
 
 - The slot byte is a bitmask (`01 02 04 08` for slots 1-4). The 1-based reading was wrong for slots 3 and 4.
-- Feed: start `10 <mask> 00 00` (reply `00`), poll `10 <mask> 05 00` (reply status + float32 length), stop `10 <mask> 06 00` (reply `f701030010cd`, status 00 with no data; the driver does not wait for it). A sensor-stopped load sends `06` with no `04` before it. The poll counter moves about 155 units/s; its unit is not validated.
+- Feed: start `10 <mask> 00 00` (reply `00`), poll `10 <mask> 05 00` (reply status + float32 length), stop `10 <mask> 06 00` (reply `f701030010cd`, status 00 with no data; the driver does not wait for it). A sensor-stopped load sends `06` with no `04` before it. The poll counter moves about 105–155 units/s; one bench point gives about 0.96 mm per unit (`wheel_mm_per_unit`).
 - Rewind `11 <mask> <op>`, op 00 and 01 seen. The box ends the rewind by itself (op 01 replies after 17–25 s); the condition is unknown. Stock sends box mode IDLE `04 00 01` before every rewind. Afterwards the connections bank `08 01` reads `00` (it reads the slot mask while that slot's filament is in the shared path).
 - Reply status `0x0C` (EXTRUDE_ERR8) during a feed is the box stopping because the filament did not reach the toolhead in time. Stock waits about 8 s for the sensor and goes on. On a `SENSOR` feed the driver does the same: it waits `feed_late_sensor_time` (reason `sensor_late`, a success), then retries `feed_retries` times with IDLE, rewind `11 <mask> 01` and a new start, like stock. Replay-tested only. See `docs/extrude-err8.md`.
-- The sub 05 feed counter is the measuring wheel reading (cumulative, not reset per feed). Compare deltas.
+- The sub 05 feed counter is the measuring wheel reading (cumulative, not reset per feed). Compare deltas. `0E 01` reads the same value without a feed (stock reads it about every 24 s while printing). One wheel for all slots, forward counts **down**, rewind up, 0 after a box power-on. The driver turns it into per-slot usage (`CFS_USAGE`, `CFS_USAGE_RESET`, `printer.creality_cfs.usage_*`): it reads `0E` every `wheel_interval`, before a slot switch (feed, rewind, PRINT mode) and after a rewind, only once it has a baseline.
 - `08` needs a bank byte: `08 00` material presence, `08 01` connections. With no data it replies PARAMS_ERR.
 - `0x0A` (no data) replies 4 bytes: byte 0 box temperature °C, byte 1 humidity %RH (matched against the box screen, 2026-12-12), byte 3 bit `04` = error; its reply status is the box's latched error. Status `30` replies carry other data. The driver reads it from the heartbeat (`box_info_interval`, `CFS_BOX_INFO`) and feeds `[temperature_sensor cfs_box]` (`sensor_type: creality_cfs`). **Temporary:** it also registers `sht3x cfs_box` (temperature + humidity) only so Mainsail shows the humidity; not a real SHT3x, read `box_humidity` in macros (`docs/mainsail-humidity.md`).
 - `0x04` is box mode (`00 01` IDLE, `<mask> 00` PRINT), `0x05` is buffer state, `0x0F` is tighten, `0x0D` is pre-loading. The old readings (`0x03`, `0x0F` buffer, `0x40`) were wrong. See `docs/comparison-k1c-cfs-klipper.md`.

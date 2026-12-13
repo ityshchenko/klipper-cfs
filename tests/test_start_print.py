@@ -152,3 +152,12 @@ def test_end_print_does_not_retract_a_cold_nozzle():
     r = _runner(temp=100.0, can_extrude=False)
     r.run("END_PRINT")
     assert not any(line.startswith("G1 E-") for line in r.other)
+
+
+def test_start_print_zeroes_cfs_usage():
+    # [logic] START_PRINT runs CFS_USAGE_RESET before heating.
+    r = _runner()
+    r.conn._usage_mm[1] = 500.0
+    r.run("START_PRINT EXTRUDER_TEMP=240 BED_TEMP=60 PRIME=none")
+    assert "cfs: usage reset" in r.messages
+    assert r.conn.get_status()["usage_mm"] == [0.0, 0.0, 0.0, 0.0]

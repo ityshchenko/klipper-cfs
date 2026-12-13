@@ -13,7 +13,9 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 | Spool presence (`08 00`), connections bank (`08 01`), buffer state (`05`), measuring wheel (`0E`) | works, read-only | capture 2026-12-10 |
 | Feed to the extruder sensor (`CFS_FEED_TO_SENSOR`) | **works for slots 2, 3 and 4; more testing needed** | `dumps/capture-2026-12-10-feed-spools-2-4/` |
 | Rewind (`_CFS_REWIND_SPOOL`) | **works for slots 2, 3 and 4; more testing needed.** The box ends the rewind by itself; the stop condition is not known | same capture |
-| Feed by length (`CFS_FEED LENGTH=`) | **not validated.** The unit of the box counter is not known. Do not use it for loading | — |
+| Measuring wheel unit and direction | **about 0.96 mm per unit, one bench point**; forward counts down, rewind up; restarts at 0 after a box power-on | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
+| Filament usage per print (`CFS_USAGE`, `printer.creality_cfs.usage_*`) | **replay-tested only**; reads the wheel (`0E`) like stock does while printing. Not yet run on the printer | stock Cube capture 2026-12-08, bench 2026-12-13 |
+| Feed by length (`CFS_FEED LENGTH=`) | **not usable for loading.** From the parked position the box ran 1057 units for a 200-unit request and ignored the stop (bench 2026-12-13) | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
 | Cut with filament, retract, purge at the chute (`CFS_PURGE`) | **works** (PLA and PETG); purge size and timing to tune | `dumps/capture-2026-12-10-cut-purge-change-2-3-4/` |
 | Full tool change (`CFS_CHANGE_SPOOL`) | **works: 2 → 3 → 4 at 240 °C**; one EXTRUDE_ERR8 on a first load (see Known issues) | same capture |
@@ -144,6 +146,9 @@ Klipper's `getint` does not accept hex, so all codes are written in decimal.
 | `CFS_RESET_ERROR` | Clears the driver error latch |
 | `CFS_CONNECT`, `CFS_DISCONNECT`, `CFS_QUERY FN= DATA_HEX=`, `CFS_SEND_HEX` | Low-level, for exploring the protocol |
 | `CFS_DEBUG_DUMP [ENABLE=0/1]`, `CFS_DUMP_MARK TEXT=` | RS485 debug dump: state, on/off at runtime, markers |
+| `CFS_USAGE [SYNC=1]` | Filament taken from each slot since `CFS_USAGE_RESET`, in mm and g (measuring wheel, net of rewinds, purge included). `SYNC=1` reads the wheel first. `_CFS_PRINT_END` (END_PRINT, CANCEL_PRINT) calls it, so the Mainsail console shows it after each print; also in `klippy.log` |
+| `CFS_USAGE_RESET` | Zero the usage (START_PRINT calls it) |
+| `CFS_SET_DENSITY SPOOL= DENSITY=` | Density in g/cm³ for a slot's weight (config: `filament_density`) |
 | `CFS_BOX_INFO [ADDR=]` | Box temperature (°C), humidity (%RH) and the box's own status from fn `0x0A`. The heartbeat reads it every `box_info_interval` (10 s) |
 | `CFS_ADDRESS [ADDR=]` | Give a box that lost its address (after a power loss) its address again: A1 broadcast, then A0. The heartbeat does this by itself (`auto_address`) |
 
@@ -254,7 +259,8 @@ Tests replay captured frames through a mock serial port. `tests/macro_runner.py`
 - [x] Recover from EXTRUDE_ERR8 like stock (late sensor, then retry loop), see `docs/extrude-err8.md` (replay tests; not yet seen on hardware)
 - [ ] Tool change inside a real print (OrcaSlicer change G-code, temperatures, Z hop)
 - [x] Re-assign the box address automatically after a power loss (A1 → A0), checked in three power-cycle cases
-- [ ] Validate the feed counter unit, so `CFS_FEED LENGTH=` can be used
+- [ ] Feed counter unit: one bench point (about 0.96 mm per unit); add more points and check on the printer
+- [ ] Run the filament usage counter during a real print and compare with the slicer's estimate
 - [ ] Rewind stop condition; measuring-wheel handoff
 - [x] Box temperature and humidity (fn `0x0A`, checked against the box screen), as `temperature_sensor cfs_box`
 - [ ] RFID

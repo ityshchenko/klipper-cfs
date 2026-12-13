@@ -142,7 +142,7 @@ class DummyCmd:
             raise ValueError("above max")
         return val
 
-    def get_float(self, name, default=None, above=None, minval=None):
+    def get_float(self, name, default=None, above=None, minval=None, maxval=None):
         val = self.values.get(name, default)
         if val is None:
             raise ValueError("missing %s" % (name,))
@@ -150,6 +150,8 @@ class DummyCmd:
             raise ValueError("not above")
         if minval is not None and val < minval:
             raise ValueError("below min")
+        if maxval is not None and val > maxval:
+            raise ValueError("above max")
         return float(val)
 
     def respond_info(self, msg):

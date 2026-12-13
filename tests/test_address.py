@@ -58,6 +58,7 @@ def test_next_heartbeat_after_readdress_is_answered(conn):
     # [dump] 02:20:20: after A0 the box answers A2 at 01 again.
     conn._serial = CaptureSerial(conn, A2_MISS + READDRESS + A2_OK)
     conn._presence_next = float("inf")  # no presence read in this test
+    conn._wheel_next = float("inf")
     conn._box_info_next = float("inf")  # nor a box info read
     conn._heartbeat(0.0)
     conn._heartbeat(4.0)
@@ -70,6 +71,7 @@ def test_addressed_box_gets_no_broadcast(conn):
     # 2026-12-08: an addressed box never answers A1 anyway).
     conn._serial = CaptureSerial(conn, A2_OK)
     conn._presence_next = float("inf")
+    conn._wheel_next = float("inf")
     conn._box_info_next = float("inf")
     conn._heartbeat(0.0)
     assert conn._serial.writes == [hexb(A2_OK[0][0])]
@@ -207,6 +209,7 @@ def test_state_01_after_cfs_only_power_loss_is_reported_once(conn, caplog):
     # until a full power cycle.
     conn._serial = CaptureSerial(conn, A2_MISS + READDRESS_STATE_01 + A2_OK_STATE_01)
     conn._presence_next = float("inf")
+    conn._wheel_next = float("inf")
     conn._box_info_next = float("inf")
     conn._heartbeat(0.0)
     conn._heartbeat(4.0)
@@ -221,6 +224,7 @@ def test_state_back_to_00_is_logged(conn, caplog):
     caplog.set_level("INFO")
     conn._serial = CaptureSerial(conn, A2_OK_STATE_01 + A2_OK)
     conn._presence_next = float("inf")
+    conn._wheel_next = float("inf")
     conn._box_info_next = float("inf")
     conn._heartbeat(0.0)
     conn._heartbeat(4.0)

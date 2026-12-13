@@ -71,6 +71,7 @@ def test_heartbeat_reads_box_info_every_interval(conn):
     # [dump] frames: A2 answered, then the 0x0A read; the next tick inside the
     # interval sends A2 only.
     conn._presence_next = float("inf")
+    conn._wheel_next = float("inf")
     conn._serial = CaptureSerial(conn, A2_OK + BOX_INFO_OK + A2_OK)
     conn._heartbeat(0.0)
     conn._heartbeat(4.0)
@@ -82,6 +83,7 @@ def test_box_info_interval_0_sends_no_read(conn):
     # [logic]
     conn.box_info_interval = 0.0
     conn._presence_next = float("inf")
+    conn._wheel_next = float("inf")
     conn._serial = CaptureSerial(conn, A2_OK)
     conn._heartbeat(0.0)
     assert conn._serial.done()

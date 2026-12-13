@@ -114,6 +114,14 @@ Command table, with confidence:
 
 Float replies to sub 05 (BE float32): `c3fa3c4a` (-500.47), `c44622d6` (792.7), `c489a7cd` (1101.4), `c4a71c25` (1352.2). They grow in magnitude during one feed, so they look like the fed-length counter (mm).
 
+**Measuring wheel** (`dumps/capture-2026-12-13-bench-measuring-wheel/`, Cube capture 2026-12-08):
+- [log] `0E 01` (BE float32) is the same reading as sub 05: on the bench both read 520.60; in the Cube capture the stock `0E` reads continue from the last sub 05 of the slot 4 load (-2354.6, then -2439.2 and -2588.5 while printing, 21:34:51 and 21:35:15).
+- [log] Stock reads `0E` in pairs about 24 s apart while printing (28 reads in the Cube print).
+- [log] One reading for all slot masks; forward counts down, rewind counts up; 0 after a box power-on.
+- [user] 1057 units moved a little over 101 cm of filament on the bench: about 0.96 mm per unit (one point).
+- [log] Inserting filament starts a self-load of about 1275 units and back to where the connections bank clears. From that parked position a host feed is answered only after 4.4 s and ignores an early stop (1057 units for a 200 request).
+- The driver uses this for `CFS_USAGE` (net mm per slot, g from `filament_density`).
+
 Not in this capture: any cut command, any runout event, any explicit active-spool query. Cutting appears to be printer-side: `box.cfg` has `cut_pos_x/y` and `CutSensor`/`cut_hall` in the module, so the toolhead moves onto the cutter.
 
 Gap: the capture has no labels. Each operation needs its own labelled capture, to confirm the meanings above.

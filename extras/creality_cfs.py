@@ -782,6 +782,39 @@ class CfsConnection:
         self._box_info_time = None
         self._box_info_next = 0.0
         self._box_sensors = []
+        # Measuring wheel (fn 0x0E [01], big-endian float32). It is the same
+        # reading as the feed poll (10 <mask> 05 00): stock Cube capture
+        # 2026-12-08 21:34:39-51, bench 2026-12-13 02:4x. Forward counts down,
+        # rewind counts up, one wheel for all slots, 0 after a box power-on
+        # (dumps/capture-2026-12-13-bench-measuring-wheel/). Stock reads it about
+        # every 24 s while printing. Read every wheel_interval seconds from the
+        # heartbeat; 0 disables the periodic read (feeds still count).
+        self.wheel_fn = config.getint("wheel_fn", default=0x0E, minval=0, maxval=0xFF)
+        self.wheel_interval = config.getfloat(
+            "wheel_interval", default=30.0, minval=0.0
+        )
+        # mm of filament per counter unit. Bench 2026-12-13: 1057 units moved a
+        # little over 101 cm (about 0.96), one point.
+        self.wheel_mm_per_unit = config.getfloat(
+            "wheel_mm_per_unit", default=1.0, above=0.0
+        )
+        self.filament_diameter = config.getfloat(
+            "filament_diameter", default=1.75, above=0.0
+        )
+        self.filament_density = self._parse_densities(
+            config, config.get("filament_density", "1.24, 1.24, 1.24, 1.24")
+        )
+        self._wheel_raw = None
+        self._wheel_time = None
+        self._wheel_next = 0.0
+        # Slot whose filament the wheel moves now (1-4, 0 unknown).
+        self._wheel_slot = 0
+        # Net mm since CFS_USAGE_RESET per slot (forward minus rewound), and
+        # what moved while the slot was unknown.
+        self._usage_mm = [0.0, 0.0, 0.0, 0.0]
+        self._usage_unassigned_mm = 0.0
+        self._usage_status = {}
+        self._update_usage_status()
         pheaters = self.printer.load_object(config, "heaters")
         pheaters.add_sensor_factory(
             "creality_cfs", lambda cfg: CfsBoxTemperature(self, cfg)
@@ -919,6 +952,19 @@ class CfsConnection:
         )
         self.gcode.register_command(
             "CFS_BOX_INFO", self.cmd_CFS_BOX_INFO, desc=self.cmd_CFS_BOX_INFO_help
+        )
+        self.gcode.register_command(
+            "CFS_USAGE", self.cmd_CFS_USAGE, desc=self.cmd_CFS_USAGE_help
+        )
+        self.gcode.register_command(
+            "CFS_USAGE_RESET",
+            self.cmd_CFS_USAGE_RESET,
+            desc=self.cmd_CFS_USAGE_RESET_help,
+        )
+        self.gcode.register_command(
+            "CFS_SET_DENSITY",
+            self.cmd_CFS_SET_DENSITY,
+            desc=self.cmd_CFS_SET_DENSITY_help,
         )
         self.gcode.register_command(
             "CFS_BUFFER_STATUS",
@@ -1304,6 +1350,7 @@ class CfsConnection:
             if self._learn_uid(parsed["data"]) is None:
                 self._learn_uid(data)
             self._readdress_count += 1
+            self._reset_wheel_baseline()
             self._last_readdress = self.reactor.monotonic()
             msg = (
                 "box was unaddressed (power loss?), assigned address %02X to UID %s"
@@ -1347,6 +1394,7 @@ class CfsConnection:
                 self._heartbeat_misses = 0
                 self._maybe_refresh_presence()
                 self._maybe_refresh_box_info()
+                self._maybe_refresh_wheel()
             else:
                 self._heartbeat_misses += 1
                 logging.warning(
@@ -1384,6 +1432,7 @@ class CfsConnection:
                 self._rx_thread.daemon = True
                 self._rx_thread.start()
                 self._perform_handshake()
+                self._reset_wheel_baseline()
                 self._connected = True
                 logging.info("cfs: connected to %s @ %d", self.serial_port, self.baud)
                 return
@@ -1523,6 +1572,174 @@ class CfsConnection:
         except Exception as e:
             logging.warning("cfs: presence read failed: %s", e)
 
+    # --- measuring wheel and filament usage --------------------------------
+
+    @staticmethod
+    def _parse_densities(config, text):
+        try:
+            values = [float(v) for v in text.replace(",", " ").split()]
+        except ValueError:
+            values = []
+        if len(values) == 1:
+            values = values * 4
+        if len(values) != 4 or min(values) <= 0.0:
+            raise config.error(
+                "filament_density: give 1 or 4 positive values in g/cm3, not %r"
+                % (text,)
+            )
+        return values
+
+    def _grams(self, mm, slot):
+        radius = self.filament_diameter / 2.0
+        return mm * math.pi * radius * radius * self.filament_density[slot - 1] / 1000.0
+
+    def _update_usage_status(self):
+        used = [round(v, 1) for v in self._usage_mm]
+        grams = [round(self._grams(v, i + 1), 2) for i, v in enumerate(self._usage_mm)]
+        self._usage_status = {
+            "wheel": None if self._wheel_raw is None else round(self._wheel_raw, 2),
+            "wheel_slot": self._wheel_slot,
+            "usage_mm": used,
+            "usage_g": grams,
+            "usage_total_mm": round(sum(self._usage_mm) + self._usage_unassigned_mm, 1),
+            "usage_total_g": round(
+                sum(self._grams(v, i + 1) for i, v in enumerate(self._usage_mm)), 2
+            ),
+            "usage_unassigned_mm": round(self._usage_unassigned_mm, 1),
+        }
+
+    def _note_wheel(self, value):
+        """Account a wheel reading to the slot that moved since the last one."""
+        if value is None or value != value:  # None or NaN
+            return
+        if self._wheel_raw is not None:
+            mm = (self._wheel_raw - value) * self.wheel_mm_per_unit
+            if mm:
+                if self._wheel_slot:
+                    self._usage_mm[self._wheel_slot - 1] += mm
+                else:
+                    self._usage_unassigned_mm += mm
+        self._wheel_raw = value
+        self._wheel_time = self.reactor.monotonic()
+        self._update_usage_status()
+
+    def _reset_wheel_baseline(self):
+        # The box counter restarts at 0 after a box power-on: the next reading
+        # is a new baseline, not motion.
+        self._wheel_raw = None
+        self._update_usage_status()
+
+    def _read_wheel(self, addr=None):
+        result = self._query_frame(
+            addr or self.default_addr, self.wheel_fn, b"\x01", wait=True
+        )
+        parsed = result["parsed"]
+        value = _decode_float_be(parsed["data"][:4])
+        if parsed["status"] != 0 or value is None:
+            raise ValueError(
+                "wheel reply status 0x%02X data %s"
+                % (parsed["status"], _to_hex(parsed["data"]))
+            )
+        self._note_wheel(value)
+        return value
+
+    def _sync_wheel(self, addr, why):
+        """Read the wheel now, but only when there is a baseline to count from.
+
+        Without one (no heartbeat read yet) the read could not attribute
+        anything, and the stock frame sequence stays as captured.
+        """
+        if self._wheel_raw is None:
+            return
+        try:
+            self._read_wheel(addr)
+        except Exception as e:
+            logging.warning("cfs: wheel read %s failed: %s", why, e)
+
+    def _wheel_select(self, slot, addr=None):
+        """Count what moved so far for the previous slot, then count for `slot`."""
+        if slot == self._wheel_slot:
+            return
+        self._sync_wheel(addr, "before slot %d" % slot)
+        self._wheel_slot = slot
+        self._update_usage_status()
+
+    def _maybe_refresh_wheel(self):
+        if self.wheel_interval <= 0.0 or self.reactor.monotonic() < self._wheel_next:
+            return
+        self._wheel_next = self.reactor.monotonic() + self.wheel_interval
+        try:
+            self._read_wheel()
+        except Exception as e:
+            logging.warning("cfs: wheel read failed: %s", e)
+
+    def _usage_text(self):
+        parts = []
+        for index, mm in enumerate(self._usage_mm):
+            if abs(mm) >= 0.05:
+                parts.append(
+                    "slot %d %.1f mm %.2f g (%.2f g/cm3)"
+                    % (
+                        index + 1,
+                        mm,
+                        self._grams(mm, index + 1),
+                        self.filament_density[index],
+                    )
+                )
+        text = "; ".join(parts) or "nothing moved"
+        status = self._usage_status
+        text += "; total %.1f mm %.2f g" % (
+            status["usage_total_mm"],
+            status["usage_total_g"],
+        )
+        if abs(self._usage_unassigned_mm) >= 0.05:
+            text += " (%.1f mm with no slot known)" % self._usage_unassigned_mm
+        return text
+
+    cmd_CFS_USAGE_help = (
+        "Report filament taken from each slot since CFS_USAGE_RESET (measuring "
+        "wheel, net of rewinds, includes purge), in mm and g. [SYNC=1] reads "
+        "the wheel first."
+    )
+
+    def cmd_CFS_USAGE(self, gcmd):
+        if gcmd.get_int("SYNC", 0) and self._connected and not self._feed_active:
+            try:
+                self._read_wheel(self._gcmd_addr(gcmd))
+            except Exception as e:
+                gcmd.respond_info("cfs: wheel read failed: %s" % (e,))
+        text = "cfs usage: " + self._usage_text()
+        logging.info(text)
+        gcmd.respond_info(text)
+
+    cmd_CFS_USAGE_RESET_help = (
+        "Zero the per-slot filament usage (START_PRINT calls it). Reads the "
+        "wheel first so earlier motion is not counted."
+    )
+
+    def cmd_CFS_USAGE_RESET(self, gcmd):
+        if self._connected and not self._feed_active:
+            try:
+                self._read_wheel(self._gcmd_addr(gcmd))
+            except Exception as e:
+                logging.warning("cfs: wheel read on usage reset failed: %s", e)
+        self._usage_mm = [0.0, 0.0, 0.0, 0.0]
+        self._usage_unassigned_mm = 0.0
+        self._update_usage_status()
+        gcmd.respond_info("cfs: usage reset")
+
+    cmd_CFS_SET_DENSITY_help = (
+        "Set the filament density of a slot in g/cm3 for CFS_USAGE. "
+        "SPOOL=<1-4> DENSITY=<g/cm3>"
+    )
+
+    def cmd_CFS_SET_DENSITY(self, gcmd):
+        spool = gcmd.get_int("SPOOL", minval=1, maxval=4)
+        density = gcmd.get_float("DENSITY", above=0.0, maxval=25.0)
+        self.filament_density[spool - 1] = density
+        self._update_usage_status()
+        gcmd.respond_info("cfs: slot %d density %.3f g/cm3" % (spool, density))
+
     def get_status(self, eventtime=None):
         """Link state and per-spool presence for printer.creality_cfs.*"""
         mask = self._presence_mask
@@ -1579,6 +1796,7 @@ class CfsConnection:
         }
         for index, key in enumerate(_SPOOL_KEYS):
             status[key] = bool(mask & (1 << index)) if mask is not None else None
+        status.update(self._usage_status)
         return status
 
     def cmd_CFS_PRESENCE(self, gcmd):
@@ -1782,6 +2000,7 @@ class CfsConnection:
                     "Nothing was fed." % (sensor_name,)
                 )
         self._abort_feed = False
+        self._wheel_select(spool, addr)
 
         def should_stop():
             # Klipper shutdown (M112) ends the box feed too.
@@ -1823,6 +2042,8 @@ class CfsConnection:
                     "cfs feed poll: bad length reply %s" % (_to_hex(parsed["data"]),)
                 )
             last_status["value"] = parsed["status"]
+            if parsed["status"] == 0:
+                self._note_wheel(value)
             return parsed["status"], value
 
         def stop(reason):
@@ -1993,6 +2214,7 @@ class CfsConnection:
         op = gcmd.get_int("OP", minval=0, maxval=1)
         addr = self._gcmd_addr(gcmd)
         mask = 1 << (spool - 1)
+        self._wheel_select(spool, addr)
         result = self._query_frame(
             addr,
             self.rewind_fn,
@@ -2001,6 +2223,7 @@ class CfsConnection:
             timeout=self.rewind_timeout,
         )
         status = result["parsed"]["status"]
+        self._sync_wheel(addr, "after rewind")
         if status != 0:
             self.error_state = "rewind status %s" % status_name(status)
             raise gcmd.error("cfs rewind failed: status %s" % status_name(status))
@@ -2209,6 +2432,9 @@ class CfsConnection:
         if mode not in ("PRINT", "IDLE"):
             raise gcmd.error("MODE must be PRINT or IDLE")
         mask = self._gcmd_slot_mask(gcmd) if mode == "PRINT" else 0
+        if mask in (1, 2, 4, 8):
+            # PRINT for one slot: from now on the extruder pulls that slot.
+            self._wheel_select(_path_spool(mask), addr)
         result = self._set_box_mode(addr, mask, mode)
         status = result["parsed"]["status"]
         if status != 0:

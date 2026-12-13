@@ -200,3 +200,14 @@ def test_change_turns_runout_off_and_back_on(conn):
     r.run_delayed("_CFS_CHANGE_NEXT")
     assert "SET_FILAMENT_SENSOR SENSOR=filament_sensor_2 ENABLE=1" in r.other
     assert r.variables["CFS_STATE"]["change_sensors_off"] == 0
+
+
+def test_end_print_reports_cfs_filament_usage(conn):
+    # [logic] _CFS_PRINT_END runs CFS_USAGE SYNC=1 (measuring wheel usage).
+    conn._wheel_slot = 2
+    conn._note_wheel(0.0)
+    conn._note_wheel(-1000.0)
+    r = _runner(conn)
+    r.run("END_PRINT")
+    usage = [m for m in r.messages if m.startswith("cfs usage:")]
+    assert usage and "slot 2 1000.0 mm 2.98 g" in usage[-1]

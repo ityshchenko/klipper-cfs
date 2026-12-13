@@ -44,4 +44,3 @@ Labels: [log] seen in this capture, [user] done or seen by the user, [inf] infer
 9. [log] The wheel moved +0.11 units (the rewind direction), so `usage_mm[0]` reads −0.1. [inf] The
    spool turns back a little at the end of the scan. `box_remain` stayed 18, 5, 61, 63, and the box
    state stayed `00` with no error.
-10. [user] The spool turned in place and nothing went into the tubes.

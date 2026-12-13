@@ -31,3 +31,17 @@ Labels: [log] seen in this capture, [user] done or seen by the user, [inf] infer
    last slot the box worked on.
 7. [log] Earlier in this dump (03:38 to 03:45): the box answered nothing, then state `01 01` after
    being plugged into the running printer; see `dumps/capture-2026-12-10-power-loss-readdress/`.
+
+## `CFS_RFID_SCAN SPOOL=1` (driver `63f05b4`, 04:17:53)
+
+`cfs_dump_scan_command.txt` (md5 `964aead4…`, the same on the printer) and
+`frames_decoded_scan_command.txt`.
+
+8. [log] The command sent wheel read `0e 01` (11.68), then `0d 01 02`, answered `00` after 18.0 s,
+   then `0e 01` again (11.79), then `02 01`, which returned the slot 1 tag. Klipper replied
+   `cfs slot 1: Generic PETG (PETG) #FFFF00, 82 m on the tag, 82.0 m left, 220-270 C`, 18.9 s after
+   the command was sent.
+9. [log] The wheel moved +0.11 units (the rewind direction), so `usage_mm[0]` reads −0.1. [inf] The
+   spool turns back a little at the end of the scan. `box_remain` stayed 18, 5, 61, 63, and the box
+   state stayed `00` with no error.
+10. [user] The spool turned in place and nothing went into the tubes.

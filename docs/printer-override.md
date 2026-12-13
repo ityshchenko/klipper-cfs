@@ -236,6 +236,10 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 
 - Capture mode is **off**: `serial:` is the by-id path again, the proxy is stopped, and
   `/usr/data/cfs-capture/` holds only `cfs_serial_proxy.py`. The captures are in `dumps/`.
+- Deployed (2026-12-13 04:10): the driver from `63f05b4` and `cfs_macros.cfg` from `bf01e36`
+  (`CFS_RFID_SCAN`, `scan_on_start` off). The other configs are from `1d41d95`. Backups:
+  `backup-pre-deploy-20261213_033726` (before the tags work) and `backup-pre-scan-*` (before this
+  one), each with `MD5SUMS`.
 - Deployed (2026-12-12 20:05): the driver and `creality_cfs.cfg` from commit `ff914b5`, and
   `cfs_macros.cfg` from `9dd086c`. That covers `debug_dump` on, automatic re-address,
   `box_state`, `address_timeout: 2.0`, and the cutter second stroke with the rewind gate. `serial:`

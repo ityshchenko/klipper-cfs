@@ -4,8 +4,8 @@ Goal: check that the box feeds each of spools 2, 3 and 4 until the filament reac
 sensor `filament_sensor_2` (`nozzle_mcu:PA10`), and that a rewind brings it back. The RS485 traffic
 is captured with `tools/cfs_serial_proxy.py`. Results go to `dumps/capture-2026-12-10-feed-spools-2-4/`.
 
-**Spool 1 is out of service** (feeder hardware fault or clog). It still reports filament present.
-Nothing in this test addresses slot 1.
+**Spool 1 was out of service** at the time (its endstop was stuck; cleared 2026-12-13, see
+`docs/measuring-wheel.md`). It still reported filament present. Nothing in this test addresses slot 1.
 
 ## Rules
 
@@ -14,8 +14,8 @@ Nothing in this test addresses slot 1.
 - Do not use: `T0`..`T3`, `CFS_CHANGE_SPOOL` (at the time its first load started from spool 1; fixed later), `CFS_UNLOAD_ALL`
   (it picks the lowest spool present, which is slot 1), `CFS_AUTO_REFILL_ON` / `OFF` and any
   `CFS_SET_PRE_LOADING MASK=15` (all slots), or `CFS_FEED LENGTH=` for loading.
-- **Feed length is not validated.** The box reports a length counter (sub 05 float). Its unit is
-  assumed to be mm but has not been checked. `FEED_TO_SENSOR` stops on the sensor; `CAP=2500` is
+- **Feed length was not validated** at the time. The box reports a length counter (sub 05 float).
+  Since 2026-12-13: about 0.96 mm per unit, one bench point (`docs/measuring-wheel.md`). `FEED_TO_SENSOR` stops on the sensor; `CAP=2500` is
   only a safety limit (the tubes are about 2 m in total). The length will be validated later.
 - If a step fails, the driver has already sent the feed stop. Run `RESET_CFS_ERROR`, write down
   the error, and stop. Do not go on to the next spool until the user decides.

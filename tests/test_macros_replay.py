@@ -160,7 +160,7 @@ def test_feed_to_sensor_replays_stock_slot4_load(conn):
     assert st["feed_stage"] == ""
     assert st["active_spool"] == 4
     assert st["feed_total"] == pytest.approx(2354.64 - 770.06, abs=0.01)
-    assert any("unit not validated" in m for m in r.messages)
+    assert any("units (about 0.96 mm each)" in m for m in r.messages)
 
 
 def test_feed_to_sensor_result_when_cap_runs_out(conn):

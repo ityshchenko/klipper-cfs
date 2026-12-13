@@ -13,7 +13,7 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 | Spool presence (`08 00`), connections bank (`08 01`), buffer state (`05`), measuring wheel (`0E`) | works, read-only | capture 2026-12-10 |
 | Feed to the extruder sensor (`CFS_FEED_TO_SENSOR`) | **works for slots 2, 3 and 4; more testing needed** | `dumps/capture-2026-12-10-feed-spools-2-4/` |
 | Rewind (`_CFS_REWIND_SPOOL`) | **works for slots 2, 3 and 4; more testing needed.** The box ends the rewind by itself; the stop condition is not known | same capture |
-| Measuring wheel unit and direction | **about 0.96 mm per unit, one bench point**; forward counts down, rewind up; restarts at 0 after a box power-on | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
+| Measuring wheel unit and direction | **works; about 0.96 mm per unit from one bench point, may need calibrating** (`docs/measuring-wheel.md`); forward counts down, rewind up; restarts at 0 after a box power-on | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Filament usage per print (`CFS_USAGE`, `printer.creality_cfs.usage_*`) | **replay-tested only**; reads the wheel (`0E`) like stock does while printing. Not yet run on the printer | stock Cube capture 2026-12-08, bench 2026-12-13 |
 | Feed by length (`CFS_FEED LENGTH=`) | **not usable for loading.** From the parked position the box ran 1057 units for a 200-unit request and ignored the stop (bench 2026-12-13) | `dumps/capture-2026-12-13-bench-measuring-wheel/` |
 | Cutter check (`CFS_CHECK_CUTTER`) | works (head motion, bumper) | `docs/cut-sequence.md` |
@@ -21,7 +21,10 @@ replaces the factory closed `box_wrapper` module on a Creality K1 / K1 Max.
 | Full tool change (`CFS_CHANGE_SPOOL`) | **works: 2 → 3 → 4 at 240 °C**; one EXTRUDE_ERR8 on a first load (see Known issues) | same capture |
 | `PAUSE` / `RESUME` / `CANCEL_PRINT` | broken: the factory macros still call `BOX_*` | `docs/printer-override.md` |
 
-Slot 1 on the test box is out of service (hardware fault or clog), so it was not tested.
+Slot 1 on the test box was out of service until 2026-12-13 (stuck endstop). It works on the bench
+now (self-load, feed, rewind) and has not yet been tested on the printer. The measuring wheel and the
+per-print usage counter are described in `docs/measuring-wheel.md`; the unit
+(`wheel_mm_per_unit`) comes from one bench point and may need calibrating.
 
 ## How it works
 

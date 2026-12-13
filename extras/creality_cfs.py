@@ -255,8 +255,8 @@ def run_feed(
     reason is None when an exception ends the feed. pause(seconds) waits.
     Reasons: 'ok', 'sensor', 'status', 'stall', 'timeout'.
 
-    `moved` is the change of the box length counter. Its unit is not
-    validated (assumed mm). The counter is read only every `interval`
+    `moved` is the change of the box length counter, in box units (about
+    0.96 mm each, one bench point; wheel_mm_per_unit). The counter is read only every `interval`
     seconds, so a LENGTH stop can overshoot by one poll interval of travel.
 
     should_stop() (optional) is checked every `check_interval` seconds
@@ -826,8 +826,8 @@ class CfsConnection:
         self._path_mask = None
         # Last reply status seen by _query_frame.
         self._last_status = None
-        # Result of the last CFS_FEED: spool, reason, length (box counter,
-        # unit not validated).
+        # Result of the last CFS_FEED: spool, reason, length (box counter
+        # units, about 0.96 mm each).
         self._last_feed = {"spool": None, "reason": "", "length": None}
         self._feed_active = False
         self._abort_feed = False
@@ -2188,15 +2188,16 @@ class CfsConnection:
         if reason not in ("ok", "sensor", "sensor_late"):
             self.error_state = "feed %s: %s" % (reason, detail)
             raise gcmd.error(
-                "cfs feed failed (%s), counter moved %.2f of "
-                "%.2f (unit not validated): %s" % (reason, moved, length, detail)
+                "cfs feed failed (%s), counter moved %.2f of %.2f units "
+                "(about %.0f mm): %s"
+                % (reason, moved, length, moved * self.wheel_mm_per_unit, detail)
             )
         if reason == "sensor_late":
             logging.warning("cfs: feed slot %d: %s", spool, detail)
             gcmd.respond_info("cfs: warning: %s" % (detail,))
         gcmd.respond_info(
-            "cfs: feed slot %d ended by %s, counter moved %.2f "
-            "(unit not validated)" % (spool, reason, moved)
+            "cfs: feed slot %d ended by %s, counter moved %.2f units "
+            "(about %.0f mm)" % (spool, reason, moved, moved * self.wheel_mm_per_unit)
         )
 
     cmd_CFS_REWIND_help = (

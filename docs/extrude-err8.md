@@ -10,7 +10,7 @@ cutter made at 03:04.
 
 ## All loads in the 2026-12-10 captures, and the stock ones
 
-Counter = sub 05 float (unit not validated). It continues from the last value and does not start
+Counter = sub 05 float (about 0.96 mm per unit, one bench point; `docs/measuring-wheel.md`). It continues from the last value and does not start
 at 0, so compare times or deltas, not absolute values.
 
 | Feed start | Slot | Result | Start → stop | Last poll |

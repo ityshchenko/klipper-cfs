@@ -34,8 +34,9 @@ directory and are not loaded.
   `PRINT_PREPARED` works since `START_PRINT` defines `variable_prepare`.
 - `CFS_CUT_FILAMENT` raises an error until the cut stroke is verified (see `docs/cut-sequence.md`).
   Any tool change after the first one stops there, by design.
-- `CFS_FEED_ACTIVE_SPOOL` feeds by length (default `CFS_STATE.feed_length`). The box counter unit is
-  not validated, so do not load with it. Loads use `CFS_FEED_TO_SENSOR`, which stops on
+- `CFS_FEED_ACTIVE_SPOOL` feeds by length (default `CFS_STATE.feed_length`). The box counter is about
+  0.96 mm per unit (one bench point), but from the parked position the box ignores an early stop,
+  so do not load with it. Loads use `CFS_FEED_TO_SENSOR`, which stops on
   `filament_sensor_2` (tested on slots 2 to 4, 2026-12-10).
 - Rewind: the box ends op 1 by itself (17 to 25 s). `_CFS_REWIND_SPOOL` does not check the
   sensors afterwards. `CFS_FILAMENT_STATUS DATA_HEX=01` reading `00` shows the shared path is clear.

@@ -78,7 +78,8 @@ others disagree with Klipper, follow Klipper and note the difference in a commen
 - One step at a time. **Stop the command chain on the first error**. On 2026-12-10 a chain kept
   going after a feed error and ran a purge.
 - Never move an unhomed axis. No Z moves unless `"z" in printer.toolhead.homed_axes`.
-- Slot 1 on the test box is out of service. Never address it.
+- Slot 1 on the test box works again since 2026-12-13 (bench only). Its first use on the printer is
+  a test step with the user present.
 - `M112` is the emergency stop.
 - **Never change motor currents** (`SET_TMC_CURRENT`) in a macro. Only the sensorless homing in the
   printer's `sensorless.cfg` may, and only while homing. Quiet mode is stealthChop only

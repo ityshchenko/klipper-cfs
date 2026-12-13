@@ -31,7 +31,7 @@ tools/
   check_target.py            target-board check (CI); target/k1max-klippy-env.txt = printer packages
   coverage_markdown.py       combined coverage as Markdown for the CI summary and PR comment
 dumps/<date>-<topic>/      captures, decoded frames, klippy windows, README with labelled findings
-docs/                      OrcaSlicer settings (orca-slicer.md), reverse engineering, test procedures, printer override and revert, ERR8 review, Mainsail humidity alias
+docs/                      OrcaSlicer settings (orca-slicer.md), measuring wheel and usage (measuring-wheel.md), reverse engineering, test procedures, printer override and revert, ERR8 review, Mainsail humidity alias
 .claude/skills/            klipper-compat, cfs-hardware-debug
 .github/                   CI and test-report workflows, Dependabot, issue forms (search first; steps + klippy.log required)
 tox.ini                    environments: lint (ruff check), py38, py311..py315, target (printer pins), coverage
@@ -106,7 +106,7 @@ Deploying to the printer (K1 Max, `root@drukarka.localdomain`; password is not s
 - Gcode from the host goes through Moonraker: `POST http://drukarka.localdomain:7125/printer/gcode/script` and `GET /printer/objects/query?creality_cfs`. A macro error comes back as a generic HTTP error, so read the message in `klippy.log`.
 - Quick capture with no restart: `CFS_DEBUG_DUMP ENABLE=1`, `CFS_DUMP_MARK TEXT="step"` before each step, then copy the `logs/cfs_dump_*` files. Use the proxy below when the driver's own serial layer is under test.
 - Capture while testing: stop Klipper, start `tools/cfs_serial_proxy.py run` from `/usr/data/cfs-capture/` (persistent; `/tmp` is tmpfs), set `serial: /tmp/cfs_virt` in the printer's `creality_cfs.cfg`, start Klipper, and put a `mark` before each step. When done, copy the files into `dumps/<folder>/`, check the md5, then delete them from the printer. README.md, "Capturing RS485 traffic", has the commands.
-- Slot 1 on the test box is out of service (hardware fault or clog; it still reports filament present). Do not address it: no `T0`, no `CFS_CHANGE_SPOOL SPOOL=1`, no `CFS_UNLOAD_ALL` or `CFS_REWIND_ACTIVE_SPOOL` while the box reports slot 1 in the path (with no active spool they rewind the path spool from `08 01`), no `MASK=15` pre-loading.
+- Slot 1 on the test box was out of service until 2026-12-13 (its endstop was stuck). It is cleared and works on the bench: self-load, feed and rewind (`dumps/capture-2026-12-13-bench-measuring-wheel/`). It has not run on the printer yet, so its first `T0` / `CFS_CHANGE_SPOOL SPOOL=1` there is a test step with the user present.
 - After a CFS power loss the box answers only the A1 broadcast (it has lost its address). The heartbeat notices the missed A2, broadcasts A1 and assigns the address again with A0 (`auto_address`, `_readdress`); `CFS_ADDRESS` does the same by hand. `readdress_count` and `box_uid` are in `printer.creality_cfs`.
 
 ## Architecture

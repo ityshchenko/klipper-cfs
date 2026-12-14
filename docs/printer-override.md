@@ -266,6 +266,14 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 
 - Capture mode is **off**: `serial:` is the by-id path again, the proxy is stopped, and
   `/usr/data/cfs-capture/` holds only `cfs_serial_proxy.py`. The captures are in `dumps/`.
+- **Reverted to the stock module (2026-12-15 01:56, user request, through Moonraker's file API).**
+  `printer.cfg` and `gcode_macro.cfg` copied back from `backup-pre-cfs-20261208_234938`, so
+  `[include box.cfg]` is back, with the stock `#*# [auto_addr]` block. The only other differences
+  were our `[cfs_positions]` values; the bed mesh and the other saved settings were the same. The
+  replaced files are in `backup-cfs-before-stock-revert-20261215_015616/`. Klipper ready, `box`
+  loaded (state `connect`, firmware 1.1.0). `creality_cfs.py` is still in the extras folder but is
+  not loaded. The Creality services stopped on 2026-12-13 are still off. To go back to this
+  driver: restore the two files from `backup-cfs-before-stock-revert-20261215_015616/`.
 - Deployed (2026-12-15 01:47, through Moonraker's file API, no SSH): `cfs_macros.cfg` from
   `439f74c` (each cut checks the switch; the cutter check does not cut loaded filament). The copy
   it replaced was `7ad1ddc`, saved as `backup-pre-cut-selfcheck-20261215_014723/cfs_macros.cfg` in the

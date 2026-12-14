@@ -322,3 +322,38 @@ def test_cutter_check_reads_the_switch_after_a_real_wait(conn):
     r.run("CFS_CHECK_CUTTER")
     cut = r.other.index("G1 Y306.0 F7000.0")
     assert r.other[cut + 1 : cut + 4] == ["M400", "G4 P300", "M400"]
+
+
+def test_cutter_check_refuses_to_cut_loaded_filament_from_the_console(conn):
+    # [log] 2026-12-15 01:34:15: a check with spool 2 loaded cut it; the stub
+    # then blocked the next load. The check stroke is a real cut.
+    conn.printer.objects["filament_switch_sensor filament_sensor_2"].detected = True
+    r = _runner(conn, printing=False)
+    r.extra_status["filament_switch_sensor filament_sensor_2"] = {
+        "filament_detected": True
+    }
+    with pytest.raises(MacroError, match="would cut it"):
+        r.run("CFS_CHECK_CUTTER")
+    assert not [m for m in r.other if m.startswith("G1")]
+
+
+def test_cutter_check_with_loaded_filament_in_a_print_skips(conn):
+    # [logic] In a print it must not raise (that ends the print): it skips, and
+    # the first cut of a change checks the switch itself.
+    r = _runner(conn)
+    r.extra_status["filament_switch_sensor filament_sensor_2"] = {
+        "filament_detected": True
+    }
+    r.run("CFS_CHECK_CUTTER")
+    assert not [m for m in r.other if m.startswith("G1")]
+    assert [m for m in r.messages if m.startswith("CFS_CHECK_CUTTER: skipped")]
+
+
+def test_cutter_check_force_cuts_loaded_filament(conn):
+    r = _runner(conn, printing=False)
+    r.extra_status["filament_switch_sensor filament_sensor_2"] = {
+        "filament_detected": True
+    }
+    r.extra_status["gcode_button cfs_cut"] = {"state": "PRESSED"}
+    r.run("CFS_CHECK_CUTTER FORCE=1")
+    assert r.variables["CFS_STATE"]["cut_verified"] is True

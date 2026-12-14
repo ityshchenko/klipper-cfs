@@ -100,6 +100,24 @@ class _Printer:
         return self._runner.has(name)
 
 
+def cutter_lever(runner, after=("RELEASED",)):
+    """cfs_cut like the real lever: PRESSED while the last Y move went to CUT, otherwise the
+    states in `after`, one per read (the last one repeats)."""
+    seq = list(after)
+
+    def read():
+        cut_y = runner.status("cfs_positions").get("cut_y")
+        for line in reversed(runner.other):
+            m = re.match(r"G1\b.*\bY(-?[0-9.]+)", line)
+            if m:
+                if cut_y is not None and abs(float(m.group(1)) - float(cut_y)) < 1e-6:
+                    return {"state": "PRESSED"}
+                break
+        return {"state": seq.pop(0) if len(seq) > 1 else seq[0]}
+
+    runner.extra_status["gcode_button cfs_cut"] = read
+
+
 class _MacroObject:
     def __init__(self, runner, name):
         self.runner = runner

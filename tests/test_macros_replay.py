@@ -29,7 +29,7 @@ from tests.capture_replay import (  # noqa: E402
     CaptureSerial,
     FakeSensor,
 )
-from tests.macro_runner import MacroError, MacroRunner  # noqa: E402
+from tests.macro_runner import MacroError, MacroRunner, cutter_lever  # noqa: E402
 from tests.test_structures import DummyConfig  # noqa: E402
 
 POLL_SLOT4 = bytes.fromhex("f70106ff10080500b8")
@@ -59,7 +59,7 @@ def _runner(conn, temp=25.0, positions=None):
         )
     }
     pos.update(positions or {})
-    return MacroRunner(
+    r = MacroRunner(
         conn,
         status={
             "extruder": {"temperature": temp, "target": temp},
@@ -73,6 +73,8 @@ def _runner(conn, temp=25.0, positions=None):
             "gcode_button cfs_cut": {"state": "RELEASED"},
         },
     )
+    cutter_lever(r)
+    return r
 
 
 # --- [dump] ------------------------------------------------------------------
@@ -521,13 +523,8 @@ def test_change_refuses_unknown_filament_at_the_sensor(conn):
 
 
 def _cut_switch(r, states):
-    """cfs_cut reads `states` in order, one per read; the last one repeats."""
-    seq = list(states)
-
-    def read():
-        return {"state": seq.pop(0) if len(seq) > 1 else seq[0]}
-
-    r.extra_status["gcode_button cfs_cut"] = read
+    """cfs_cut is PRESSED at CUT and reads `states` in order elsewhere (the last one repeats)."""
+    cutter_lever(r, states)
 
 
 def _cut_runner(conn, states, **cut_params):
@@ -573,7 +570,9 @@ def test_cut_still_pressed_at_precut_cuts_a_second_time(conn):
     r.run("CFS_CUT_FILAMENT")
     assert r.other.count("G1 Y306.0 F7000.0") == 2
     assert r.other.count("G1 Y230.0 F12000.0") == 3  # start, after each stroke
-    assert r.other.count("G4 P300") == 2
+    assert (
+        r.other.count("G4 P300") == 3
+    )  # at CUT (switch check), after each stroke at PRECUT
     assert any("second stroke" in m for m in r.messages)
     assert "CFS_CUT_FILAMENT: 2 stroke(s), cfs_cut RELEASED at PRECUT." in r.messages
 
@@ -645,6 +644,34 @@ def test_cut_stage_waits_after_the_retract(conn):
     r.run("_CFS_CHANGE_STEP")
     retract = r.other.index("G1 E-20.0 F360.0")
     assert r.other[retract + 1 : retract + 5] == ["G90", "M400", "G4 P300", "M400"]
+
+
+def test_cut_not_pressed_at_cut_fails_after_returning_to_precut(conn):
+    # [logic] Each stroke checks the switch at CUT (2026-12-15: a change no
+    # longer depends on CFS_CHECK_CUTTER this boot). Not pressed there: the
+    # head goes back to PRECUT, the accel is restored, then the error.
+    r = _cut_runner(conn, ["RELEASED"])
+    r.extra_status["gcode_button cfs_cut"] = {"state": "RELEASED"}
+    with pytest.raises(MacroError, match="not pressed at CUT"):
+        r.run("CFS_CUT_FILAMENT")
+    st = r.variables["CFS_STATE"]
+    assert st["cut_verified"] is False and st["error"] == "cut_not_pressed"
+    assert r.other.count("G1 Y230.0 F12000.0") == 2  # to PRECUT, and back
+    assert r.other[-1] == "SET_VELOCITY_LIMIT ACCEL=5000.0"
+
+
+def test_first_change_of_a_boot_cuts_without_a_cutter_check(conn):
+    # [log] 2026-12-15 01:34:03: the first T2 of a print (spool 2 loaded, no
+    # CFS_CHECK_CUTTER yet this boot) failed with "cutter check not passed".
+    # The stroke now checks itself and sets cut_verified.
+    conn._serial = CaptureSerial(conn, [])
+    r = _runner(conn, temp=240.0, positions=CHANGE_POSITIONS)
+    _homed(r)
+    st = r.variables["CFS_STATE"]
+    st.update(change_stage="cut", change_spool=3, active_spool=2, cut_verified=False)
+    r.run("_CFS_CHANGE_STEP")
+    assert st["change_stage"] == "rewind" and st["cut_verified"] is True
+    assert "G1 E-20.0 F360.0" in r.other
 
 
 # --- EXTRUDE_ERR8 with a late sensor, and the rewind fallbacks -------------

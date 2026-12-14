@@ -103,3 +103,19 @@ until the stroke is verified.
   and only the 00:24:41 run reached the sensor. The cause is not known yet.
 - `CFS_CUT_FILAMENT` was called three times (00:23:38, 00:23:52, 00:24:31). The user sent them by
   hand to test the guard. Each call was refused, as designed.
+
+## 8. Each cut checks the switch (2026-12-15)
+
+- [log] 2026-12-15 01:34:03: the first `T2` of a print had to change from spool 2 (loaded from
+  before) to spool 3. `CFS_CUT_FILAMENT` refused, "cutter check not passed this boot": the start
+  G-code ran `T` before `CFS_CHECK_CUTTER`.
+- [log] 01:34:15: `CFS_CHECK_CUTTER` by hand passed with spool 2 loaded. [inf] Its stroke cut the
+  filament. The change after it cut, retracted 20 mm and rewound spool 2, and `filament_sensor_2`
+  still saw filament, so the spool 3 load was refused (01:35:30). A later feed of spool 3 ended
+  with `EXTRUDE_ERR8` after about 1013 mm (01:36:37). [inf] The cut stub stayed in the toolhead.
+- Since then every `CFS_CUT_FILAMENT` stroke reads `cfs_cut` at CUT (after `G4` and `M400`) and
+  fails, with the head back at PRECUT, when it was not pressed. A pressed stroke sets
+  `cut_verified`. A change no longer needs `CFS_CHECK_CUTTER` first.
+- `CFS_CHECK_CUTTER` refuses while `filament_sensor_2` sees filament (from the console), or skips with
+  a message (in a print), unless `FORCE=1`.
+

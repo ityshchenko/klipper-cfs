@@ -106,8 +106,14 @@ M104 S{max(old_filament_temp, new_filament_temp)} ; purge at the hotter of the t
 G1 Z{max_layer_z + 3.0} F1200                     ; clear the print before the CFS moves
 T[next_extruder]
 M109 S[new_filament_temp]
-G1 Z{z_after_toolchange} F600
+{if z_after_toolchange > 0}G1 Z{z_after_toolchange} F600{endif}
 ```
+
+- [log] Orca also runs this template for the first tool, before the first layer, with
+  `z_after_toolchange` = 0. A plain `G1 Z{z_after_toolchange}` then lowers to Z0, and Orca's next
+  travel to the first layer runs at Z0 across the bed (2026-12-13 and 2026-12-15 files, the line
+  after the second `T`). The `{if}` leaves the head at the lift height then; Orca lowers it at
+  the first layer.
 
 - [inf] With `T[next_extruder]` in the template Orca does not add its own `T` (PrusaSlicer
   behaviour, which Orca inherits). Check the sliced file: one `T` line per change.
@@ -127,6 +133,9 @@ G1 Z{z_after_toolchange} F600
 
 - Machine start G-code: `START_PRINT EXTRUDER_TEMP=[nozzle_temperature_initial_layer] BED_TEMP=[bed_temperature_initial_layer_single]`,
   then `T[initial_no_support_extruder]`, as in the current profile.
+- No `CFS_CHECK_CUTTER` in the start G-code. Every cut checks the cutter switch itself. The check
+  stroke is a real cut: after a `T` it cut the loaded filament (2026-12-15). With filament at the
+  extruder sensor it now skips in a print.
 - Prime: `START_PRINT` draws the purge line by default (`variable_prime: "line"`). `PRIME=chute`
   (or `variable_prime: "chute"`) purges `prime_chute_length` (30 mm) into the CFS chute with the
   chute bumps instead, so nothing is drawn on the bed. It needs PRECHUTE and CHUTE taught and

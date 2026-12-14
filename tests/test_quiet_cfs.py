@@ -17,7 +17,7 @@ sys.modules.setdefault("serial", serial_stub)
 
 from extras.creality_cfs import CfsConnection  # noqa: E402
 from tests.capture_replay import FakeSensor  # noqa: E402
-from tests.macro_runner import MacroRunner  # noqa: E402
+from tests.macro_runner import MacroRunner, cutter_lever  # noqa: E402
 from tests.test_structures import DummyConfig  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,6 +74,7 @@ def _runner(quiet=True, homed="xyz", rehome=0):
         },
         extra_paths=[QUIET_CFG],
     )
+    cutter_lever(r)
     r.variables["CFS_STATE"]["cut_verified"] = True
     r.variables["CFS_CUT_PARAMS"]["quiet_rehome_y"] = rehome
     if quiet:

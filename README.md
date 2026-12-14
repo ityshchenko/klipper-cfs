@@ -177,7 +177,7 @@ the sensor section changes or disables it. See `docs/mainsail-humidity.md`.
 | `CFS_PURGE [LOAD=] [LEN=] [BUMPS=]` | At the chute: extrude `load_length` (120, sensor to nozzle) + `purge_length` (20), wait `purge_dwell`, bump PRECHUTE → CHUTE `chute_bumps` times at the cut speed. Variables in `CFS_CHANGE_PARAMS` |
 | `CFS_FEED_TO_SENSOR SPOOL=n [SENSOR=filament_sensor_2] [CAP=2500]` | One feed that stops on the extruder sensor. `CAP` is only a safety limit (the tubes are about 2 m) |
 | `_CFS_REWIND_SPOOL SPOOL=n`, `CFS_REWIND_ACTIVE_SPOOL`, `CFS_UNLOAD_ALL` | Rewind: IDLE, then `11 <m> 00`, then `11 <m> 01` |
-| `CFS_CHECK_CUTTER`, `CFS_CUT_FILAMENT` | Cutter bumper check, then the cut stroke (refused until the check passes this boot) |
+| `CFS_CHECK_CUTTER`, `CFS_CUT_FILAMENT` | Cutter bumper check (refuses while the extruder sensor sees filament, since the stroke cuts; `FORCE=1`), and the cut stroke. Each cut checks the bumper at CUT itself, so no check is needed before a print |
 | `CFS_TEACH_POS NAME=`, `CFS_SAFE_MOVE`, `CFS_HOME_XY` | Positions and safe moves (`CFS_HOME_XY` = `G28 X Y`; `G28 XY` homes Z too) |
 | `CFS_FLUSH LEN= / VOLUME=`, `CFS_TIP_FORM` | Purge into the chute, tip forming (off by default) |
 | `CFS_CLEAR_ERROR`, `CFS_AUTO_REFILL_ON/OFF` | Clear errors (host and box), pre-loading on all slots |

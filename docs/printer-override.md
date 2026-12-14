@@ -266,6 +266,11 @@ The cache refreshes every `presence_interval` seconds (default 30, `0` disables)
 
 - Capture mode is **off**: `serial:` is the by-id path again, the proxy is stopped, and
   `/usr/data/cfs-capture/` holds only `cfs_serial_proxy.py`. The captures are in `dumps/`.
+- Deployed (2026-12-15 01:47, through Moonraker's file API, no SSH): `cfs_macros.cfg` from
+  `439f74c` (each cut checks the switch; the cutter check does not cut loaded filament). The copy
+  it replaced was `7ad1ddc`, saved as `backup-pre-cut-selfcheck-20261215_014723/cfs_macros.cfg` in the
+  config folder. Checked: with filament at `filament_sensor_2`, `CFS_CHECK_CUTTER` refused and
+  nothing moved.
 - Deployed (2026-12-13 05:04): the driver, `cfs_macros.cfg`, `print_control.cfg` and
   `cfs_tools.cfg` from `a27a031` (the tool change blocks the print). Backup
   `backup-pre-blocking-change-20261213_050338`. Checked on the printer: with the nozzle at 43 °C

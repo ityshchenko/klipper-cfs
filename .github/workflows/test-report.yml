@@ -55,7 +55,7 @@ jobs:
 
       - name: Coverage comment
         if: ${{ steps.pr.outputs.number != '' && hashFiles('artifacts/coverage-report/coverage.md') != '' }}
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: coverage
           number: ${{ steps.pr.outputs.number }}
